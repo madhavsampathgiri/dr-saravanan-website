@@ -1,0 +1,445 @@
+import { useMemo, useRef, useState } from "react";
+import { Calendar, Check, ChevronLeft, ChevronRight, Copy, Eye, FileText, Mail, Phone, PhoneCall, Video, X, Link as LinkIcon } from "lucide-react";
+import { db } from "../../../lib/supabase";
+import { useAuth } from "../../../lib/auth";
+import { questionnaire } from "../../../lib/questionnaire";
+import { addDays, istDate, istDay, istLongDay, istMoment, istTime, isPast, mondayOf, timeRange, when } from "../../../lib/time";
+import { kindLabel, type Booking, type BookingStatus, type PatientStatus, type Profile, type Questionnaire, type Report, type Slot, type SlotKind } from "../../../lib/types";
+import { consultation, discoveryCall, portal } from "../../../content";
+import { openReport } from "../patient/HealthPages";
+import { Card, Empty, ErrorNote, Page, PageTitle, Spinner, StatusPill, btnPrimary, btnSmall, display, inputCls, must, useLoad } from "../portal/ui";
+
+const bookingSelect = "*, profiles(full_name, email, phone, country, status)";
+const minutesFor = (k: SlotKind) => (k === "discovery" ? discoveryCall.minutes : consultation.durationMinutes);
+
+// ---------------------------------------------------------------- Dashboard
+
+export function DoctorDashboard() {
+  const { profile } = useAuth();
+  const { data, loading, error } = useLoad(async () => {
+    const now = new Date();
+    const weekEnd = new Date(now.getTime() + 7 * 864e5);
+    const [newPts, upcoming, unreviewed, slots] = await Promise.all([
+      db().from("profiles").select("id", { count: "exact", head: true }).eq("role", "patient").eq("status", "new"),
+      db().from("bookings").select(bookingSelect).eq("status", "booked").gte("starts_at", new Date(now.getTime() - 3600e3).toISOString()).lt("starts_at", weekEnd.toISOString()).order("starts_at"),
+      db().from("reports").select("id", { count: "exact", head: true }).is("reviewed_at", null),
+      db().from("slots").select("id", { count: "exact", head: true }).gte("starts_at", now.toISOString()).lt("starts_at", weekEnd.toISOString()),
+    ]);
+    const bookings = must(upcoming) as Booking[];
+    return { newPts: newPts.count ?? 0, bookings, unreviewed: unreviewed.count ?? 0, openSlots: Math.max(0, (slots.count ?? 0) - bookings.length) };
+  }, [], "doc:dashboard");
+  const today = istDate(new Date());
+
+  return (
+    <Page wide>
+      <PageTitle eyebrow={istLongDay(new Date())} title={`Hello, ${profile?.full_name || "Doctor"}`} sub="What's coming up in your practice." />
+      {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : data && (
+        <>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+            {[
+              { label: "Today's appointments", value: data.bookings.filter(b => istDate(b.starts_at) === today).length, href: "#/doctor/appointments" },
+              { label: "Patients to confirm", value: data.newPts, href: "#/doctor/patients" },
+              { label: "Reports to review", value: data.unreviewed, href: "#/doctor/patients?filter=confirmed" },
+              { label: "Open times, next 7 days", value: data.openSlots, href: "#/doctor/availability" },
+            ].map(s => (
+              <a key={s.label} href={s.href} className="surface lift rounded-2xl p-5">
+                <div className="text-2xl text-foreground" style={display}>{s.value}</div>
+                <div className="text-xs text-muted-foreground">{s.label}</div>
+              </a>
+            ))}
+          </div>
+          <Card>
+            <h2 className="text-sm mb-3" style={{ fontWeight: 600 }}>Next 7 days</h2>
+            {data.bookings.length ? <BookingList bookings={data.bookings} compact /> : <Empty>No appointments in the next 7 days. <a className="text-primary underline" href="#/doctor/availability">Open some times</a>.</Empty>}
+          </Card>
+        </>
+      )}
+    </Page>
+  );
+}
+
+// ---------------------------------------------------------------- Bookings list (shared)
+
+function BookingList({ bookings, compact = false, onChange }: { bookings: Booking[]; compact?: boolean; onChange?: () => void }) {
+  return (
+    <div className="divide-y divide-border">
+      {bookings.map(b => <BookingItem key={b.id} b={b} compact={compact} onChange={onChange} />)}
+    </div>
+  );
+}
+
+function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; onChange?: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [link, setLink] = useState(b.meeting_link ?? "");
+  const [error, setError] = useState<unknown>(null);
+  const p = b.profiles;
+
+  async function update(fields: Partial<Pick<Booking, "status" | "meeting_link">>) {
+    setError(null);
+    const { error } = await db().from("bookings").update(fields).eq("id", b.id);
+    if (error) { setError(error); return; }
+    setEditing(false); onChange?.();
+  }
+  const setStatus = (s: BookingStatus, ask?: string) => { if (!ask || window.confirm(ask)) update({ status: s }); };
+
+  return (
+    <div className="py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        {b.kind === "discovery" ? <PhoneCall className="w-4 h-4 text-primary shrink-0" aria-hidden /> : <Calendar className="w-4 h-4 text-primary shrink-0" aria-hidden />}
+        <div className="w-40 shrink-0">
+          <div className="text-foreground">{istDay(b.starts_at)}, {istTime(b.starts_at)}</div>
+          <div className="text-xs text-muted-foreground">{kindLabel(b.kind)} · {b.minutes} min</div>
+        </div>
+        <div className="flex-1 min-w-0">
+          <a href={`#/doctor/patients/${b.patient_id}`} className="text-foreground hover:underline">{p?.full_name || p?.email || "Patient"}</a>
+          <div className="text-xs text-muted-foreground truncate">{[p?.country, p?.phone].filter(Boolean).join(" · ")}</div>
+        </div>
+        <StatusPill status={b.status} />
+        {b.status === "booked" && (
+          <div className="flex flex-wrap gap-1.5">
+            {b.meeting_link && <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join</a>}
+            {p?.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className={btnSmall}><Phone className="w-3 h-3" aria-hidden />Call</a>}
+            <button onClick={() => setEditing(e => !e)} className={btnSmall}><LinkIcon className="w-3 h-3" aria-hidden />{b.meeting_link ? "Link" : "Add link"}</button>
+            {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("completed")} className={btnSmall}><Check className="w-3 h-3" aria-hidden />Done</button>}
+            {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("no_show")} className={btnSmall}>Missed</button>}
+            {!compact && <button onClick={() => setStatus("cancelled", `Cancel this ${kindLabel(b.kind).toLowerCase()} with ${p?.full_name ?? "the patient"}? Please also let them know.`)} className={btnSmall}><X className="w-3 h-3" aria-hidden />Cancel</button>}
+          </div>
+        )}
+      </div>
+      {editing && (
+        <form className="flex flex-wrap gap-2 mt-2 sm:ml-[13rem]" onSubmit={e => { e.preventDefault(); update({ meeting_link: link.trim() || null }); }}>
+          <input value={link} onChange={e => setLink(e.target.value)} type="url" placeholder="https://meet.google.com/…" className={`${inputCls} max-w-sm`} aria-label="Video call link" />
+          <button className={btnPrimary}>Save link</button>
+          <span className="text-xs text-muted-foreground self-center">The patient sees this link on their page.</span>
+        </form>
+      )}
+      <ErrorNote error={error} />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Appointments
+
+export function DoctorAppointments() {
+  const [tab, setTab] = useState<"upcoming" | "past">("upcoming");
+  const { data, loading, error, reload } = useLoad(async () => {
+    const cutoff = new Date(Date.now() - 3600e3).toISOString();
+    const q = db().from("bookings").select(bookingSelect);
+    const res = tab === "upcoming"
+      ? await q.gte("starts_at", cutoff).neq("status", "cancelled").order("starts_at").limit(200)
+      : await q.or(`starts_at.lt.${cutoff},status.eq.cancelled`).order("starts_at", { ascending: false }).limit(200);
+    return must(res) as Booking[];
+  }, [tab], `doc:appts:${tab}`);
+  const needsUpdate = (data ?? []).filter(b => tab === "past" && b.status === "booked").length;
+
+  return (
+    <Page wide>
+      <PageTitle eyebrow="Schedule" title="Appointments" sub="Times in India time (IST)." />
+      <div className="flex gap-2 mb-3">
+        {(["upcoming", "past"] as const).map(t => (
+          <button key={t} onClick={() => setTab(t)} className={`px-4 py-1.5 rounded-lg text-sm ${tab === t ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>{t === "upcoming" ? "Upcoming" : "Past and cancelled"}</button>
+        ))}
+      </div>
+      {needsUpdate > 0 && <p className="text-xs text-muted-foreground mb-2">Mark past appointments as done or missed to keep records tidy.</p>}
+      <Card>
+        {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : data?.length ? <BookingList bookings={data} onChange={reload} /> : <Empty>Nothing here yet.</Empty>}
+      </Card>
+    </Page>
+  );
+}
+
+// ---------------------------------------------------------------- Patients
+
+const filters: { key: PatientStatus | "all"; label: string }[] = [
+  { key: "new", label: "To confirm" }, { key: "confirmed", label: "Confirmed" }, { key: "declined", label: "Declined" }, { key: "all", label: "All" },
+];
+
+export function DoctorPatients() {
+  const initial = new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("filter") as PatientStatus | null;
+  const [filter, setFilter] = useState<PatientStatus | "all">(initial ?? "new");
+  const [search, setSearch] = useState("");
+  const { data, loading, error } = useLoad(async () => {
+    // One trip: each patient with their bookings and reports attached.
+    let q = db().from("profiles").select("*, bookings(starts_at, kind, status), reports(reviewed_at)").eq("role", "patient").order("created_at", { ascending: false }).limit(500);
+    if (filter !== "all") q = q.eq("status", filter);
+    type Row = Profile & { bookings: { starts_at: string; kind: SlotKind; status: BookingStatus }[]; reports: { reviewed_at: string | null }[] };
+    const now = Date.now();
+    return (must(await q) as Row[]).map(({ bookings, reports, ...p }) => ({
+      ...p,
+      next: bookings.filter(b => b.status === "booked" && new Date(b.starts_at).getTime() >= now).sort((x, y) => x.starts_at.localeCompare(y.starts_at))[0],
+      unreviewed: reports.filter(r => !r.reviewed_at).length,
+    }));
+  }, [filter], `doc:patients:${filter}`);
+  const shown = (data ?? []).filter(p => !search || `${p.full_name} ${p.email} ${p.phone}`.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <Page wide>
+      <PageTitle eyebrow="Practice" title="Patients" sub="Everyone who has booked a discovery call. Confirming a patient lets them book consultations." />
+      <div className="flex flex-wrap gap-2 mb-3 items-center">
+        {filters.map(f => (
+          <button key={f.key} onClick={() => setFilter(f.key)} className={`px-4 py-1.5 rounded-lg text-sm ${filter === f.key ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>{f.label}</button>
+        ))}
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email or phone" className={`${inputCls} max-w-xs ml-auto`} aria-label="Search patients" />
+      </div>
+      <div className="surface rounded-2xl overflow-x-auto">
+        {loading && !data ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorNote error={error} /></div> : !shown.length ? <div className="p-4"><Empty>No patients here.</Empty></div> : (
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground border-b border-border">
+              <tr>{["Name", "Contact", "Country", "Joined", "Next appointment", "Status"].map(h => <th key={h} className="text-left p-3" style={{ fontWeight: 500 }}>{h}</th>)}</tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {shown.map(p => (
+                <tr key={p.id} className="hover:bg-muted/40 cursor-pointer" onClick={() => { window.location.hash = `/doctor/patients/${p.id}`; }}>
+                  <td className="p-3"><a href={`#/doctor/patients/${p.id}`} className="text-foreground hover:underline">{p.full_name || "(no name)"}</a>{p.unreviewed > 0 && <span className="ml-2 text-[10px] bg-accent text-white rounded-full px-1.5 py-0.5">{p.unreviewed} new report{p.unreviewed > 1 ? "s" : ""}</span>}</td>
+                  <td className="p-3 text-xs text-muted-foreground">{p.email}<br />{p.phone}</td>
+                  <td className="p-3">{p.country}</td>
+                  <td className="p-3 whitespace-nowrap">{istDay(p.created_at)}</td>
+                  <td className="p-3 whitespace-nowrap">{p.next ? <>{istDay(p.next.starts_at)}, {istTime(p.next.starts_at)}<div className="text-xs text-muted-foreground">{kindLabel(p.next.kind)}</div></> : "—"}</td>
+                  <td className="p-3"><StatusPill status={p.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </Page>
+  );
+}
+
+export function DoctorPatientRecord({ id }: { id: string }) {
+  const { data, loading, error, reload } = useLoad(async () => {
+    const [p, b, q, r] = await Promise.all([
+      db().from("profiles").select("*").eq("id", id).single(),
+      db().from("bookings").select(bookingSelect).eq("patient_id", id).order("starts_at", { ascending: false }),
+      db().from("questionnaires").select("*").eq("patient_id", id).maybeSingle(),
+      db().from("reports").select("*").eq("patient_id", id).order("uploaded_at", { ascending: false }),
+    ]);
+    return { profile: must(p) as Profile, bookings: must(b) as Booking[], questionnaire: must(q) as Questionnaire | null, reports: must(r) as Report[] };
+  }, [id], `doc:patient:${id}`);
+  const [actionError, setActionError] = useState<unknown>(null);
+
+  async function setStatus(s: PatientStatus) {
+    if (s === "declined" && !window.confirm("Decline this patient? They will no longer be able to book, fill in forms or upload reports. Please also let them know by email.")) return;
+    setActionError(null);
+    const { error } = await db().rpc("set_patient_status", { p_patient: id, p_status: s });
+    if (error) setActionError(error); else reload();
+  }
+  async function markReviewed(r: Report) {
+    const { error } = await db().from("reports").update({ reviewed_at: new Date().toISOString() }).eq("id", r.id);
+    if (error) setActionError(error); else reload();
+  }
+
+  if (loading && !data) return <Page><Spinner /></Page>;
+  if (error || !data) return <Page><ErrorNote error={error ?? "Patient not found."} /></Page>;
+  const { profile: p, bookings, questionnaire: q, reports } = data;
+  const mail = p.email ? `mailto:${p.email}?subject=${encodeURIComponent("Your consultation with Dr. Saravanan")}` : null;
+
+  return (
+    <Page wide>
+      <a href="#/doctor/patients" className="text-sm text-primary hover:underline inline-flex items-center gap-1 mb-3"><ChevronLeft className="w-4 h-4" aria-hidden />All patients</a>
+      <PageTitle eyebrow="Patient record" title={p.full_name || "(no name)"} sub={<>Joined {istDay(p.created_at)} · <StatusPill status={p.status} /></>}>
+        <div className="flex flex-wrap gap-2">
+          {p.status !== "confirmed" && <button onClick={() => setStatus("confirmed")} className={btnPrimary + " inline-flex items-center gap-1"}><Check className="w-4 h-4" aria-hidden />Confirm as patient</button>}
+          {p.status !== "declined" && <button onClick={() => setStatus("declined")} className={btnSmall}><X className="w-3 h-3" aria-hidden />Decline</button>}
+          {p.status === "declined" && <button onClick={() => setStatus("new")} className={btnSmall}>Undo decline</button>}
+        </div>
+      </PageTitle>
+      <ErrorNote error={actionError} />
+
+      <div className="grid lg:grid-cols-[1fr_1.4fr] gap-4 mt-2">
+        <div className="space-y-4">
+          <Card>
+            <h2 className="text-sm mb-3" style={{ fontWeight: 600 }}>Contact</h2>
+            <dl className="text-sm space-y-1.5">
+              <div className="flex gap-2"><dt className="text-muted-foreground w-20">Email</dt><dd>{mail ? <a className="text-primary hover:underline inline-flex items-center gap-1" href={mail}><Mail className="w-3 h-3" aria-hidden />{p.email}</a> : "—"}</dd></div>
+              <div className="flex gap-2"><dt className="text-muted-foreground w-20">Phone</dt><dd>{p.phone ? <a className="text-primary hover:underline" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a> : "—"}</dd></div>
+              <div className="flex gap-2"><dt className="text-muted-foreground w-20">Country</dt><dd>{p.country ?? "—"}</dd></div>
+            </dl>
+          </Card>
+          <Card>
+            <h2 className="text-sm mb-1" style={{ fontWeight: 600 }}>Appointments</h2>
+            {bookings.length ? <BookingList bookings={bookings} onChange={reload} /> : <Empty>No appointments.</Empty>}
+          </Card>
+          <Card>
+            <h2 className="text-sm mb-3" style={{ fontWeight: 600 }}>Medical reports</h2>
+            {!reports.length ? <Empty>No reports uploaded yet.</Empty> : (
+              <div className="divide-y divide-border">
+                {reports.map(r => (
+                  <div key={r.id} className="py-2.5 flex flex-wrap items-center gap-2 text-sm">
+                    <FileText className="w-4 h-4 text-primary" aria-hidden />
+                    <div className="flex-1 min-w-0"><div className="truncate">{r.file_name}</div><div className="text-xs text-muted-foreground">{istDay(r.uploaded_at)}</div></div>
+                    <button onClick={() => openReport(r.storage_path)} className={btnSmall}><Eye className="w-3 h-3" aria-hidden />View</button>
+                    {r.reviewed_at ? <span className="text-xs bg-secondary text-primary px-2 py-0.5 rounded-full">Reviewed</span>
+                      : <button onClick={() => markReviewed(r)} className={btnSmall}><Check className="w-3 h-3" aria-hidden />Mark reviewed</button>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
+        <Card>
+          <h2 className="text-sm mb-1" style={{ fontWeight: 600 }}>Health questionnaire</h2>
+          {!q?.submitted_at ? <Empty>{q ? "Started but not sent yet." : "Not filled in yet."}</Empty> : (
+            <>
+              <p className="text-xs text-muted-foreground mb-3">Sent {istDay(q.submitted_at)}{q.updated_at !== q.submitted_at && ` · last updated ${istDay(q.updated_at)}`}{q.consent_at && " · teleconsultation consent given"}</p>
+              {questionnaire.map(s => (
+                <div key={s.title} className="mb-4">
+                  <h3 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">{s.title}</h3>
+                  <dl className="text-sm space-y-2">
+                    {s.questions.map(qq => {
+                      const v = q.answers[qq.id];
+                      const text = Array.isArray(v) ? v.join(", ") : v;
+                      return (
+                        <div key={qq.id}>
+                          <dt className="text-muted-foreground text-xs">{qq.label}</dt>
+                          <dd className="whitespace-pre-wrap">{text || "—"}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </div>
+              ))}
+            </>
+          )}
+        </Card>
+      </div>
+    </Page>
+  );
+}
+
+// ---------------------------------------------------------------- Availability
+
+export function DoctorAvailability() {
+  const [week, setWeek] = useState(() => mondayOf(istDate(new Date())));
+  const [mode, setMode] = useState<SlotKind>("consultation");
+    const [error, setError] = useState<unknown>(null);
+  const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
+  const times = useMemo(() => timeRange(portal.dayStart, portal.dayEnd, 30), []);
+  const from = istMoment(week, "00:00").toISOString();
+  const to = istMoment(addDays(week, 7), "00:00").toISOString();
+
+  const { data, loading, reload, setData } = useLoad(async () => {
+    const [s, b] = await Promise.all([
+      db().from("slots").select("*").gte("starts_at", from).lt("starts_at", to),
+      db().from("bookings").select("slot_id, profiles(full_name)").neq("status", "cancelled").gte("starts_at", from).lt("starts_at", to),
+    ]);
+    const slots = must(s) as Slot[];
+    const booked = new Map<string, string>();
+    for (const row of (must(b) ?? []) as unknown as { slot_id: string | null; profiles: { full_name: string } | null }[]) if (row.slot_id) booked.set(row.slot_id, row.profiles?.full_name ?? "Booked");
+    const byKey = new Map<string, Slot>();
+    for (const sl of slots) byKey.set(`${istDate(sl.starts_at)}|${istTime(sl.starts_at)}`, sl);
+    return { byKey, booked };
+  }, [from, to], `doc:avail:${from}`);
+
+  // Clicks update the grid at once; saves run in the background, one at a
+  // time per box, and a failed save puts the box back as it was.
+  const queues = useRef(new Map<string, Promise<void>>());
+  const [saving, setSaving] = useState(0);
+
+  function toggle(day: string, time: string) {
+    if (!data) return;
+    const key = `${day}|${time}`;
+    const existing = data.byKey.get(key);
+    if (existing && data.booked.has(existing.id)) return;
+    setError(null);
+    const apply = (fn: (m: Map<string, Slot>) => void) =>
+      setData(d => { if (!d) return d; const byKey = new Map(d.byKey); fn(byKey); return { ...d, byKey }; });
+
+    let op: () => Promise<void>;
+    if (existing) {
+      apply(m => m.delete(key));
+      op = async () => {
+        const { error } = await db().from("slots").delete().eq("id", existing.id);
+        if (error) { setError(error); apply(m => { if (!m.has(key)) m.set(key, existing); }); }
+      };
+    } else {
+      const slot: Slot = { id: crypto.randomUUID(), starts_at: istMoment(day, time).toISOString(), kind: mode, minutes: minutesFor(mode) };
+      apply(m => m.set(key, slot));
+      op = async () => {
+        const { error } = await db().from("slots").insert(slot);
+        if (error) { setError(error); apply(m => { if (m.get(key)?.id === slot.id) m.delete(key); }); }
+      };
+    }
+    setSaving(n => n + 1);
+    const next = (queues.current.get(key) ?? Promise.resolve()).then(op).finally(() => setSaving(n => n - 1));
+    queues.current.set(key, next);
+  }
+
+  async function copyLastWeek() {
+    setError(null);
+    const prevFrom = istMoment(addDays(week, -7), "00:00").toISOString();
+    const { data: prev, error } = await db().from("slots").select("starts_at, kind, minutes").gte("starts_at", prevFrom).lt("starts_at", from);
+    if (error) { setError(error); return; }
+    const rows = (prev ?? []).map(s => ({ ...s, starts_at: new Date(new Date(s.starts_at).getTime() + 7 * 864e5).toISOString() }))
+      .filter(s => !isPast(s.starts_at));
+    if (!rows.length) { setError("Last week had no open times to copy."); return; }
+    const res = await db().from("slots").upsert(rows, { onConflict: "starts_at", ignoreDuplicates: true });
+    if (res.error) setError(res.error); else reload();
+  }
+
+  const thisWeek = mondayOf(istDate(new Date()));
+  const count = data ? [...data.byKey.values()].length : 0;
+
+  return (
+    <Page wide>
+      <PageTitle eyebrow="Schedule" title="Weekly availability" sub="Tap an empty box to open that time for booking; tap an open time to close it. Changes are saved straight away. Times are India time (IST)." />
+      <Card className="overflow-x-auto">
+        <div className="flex flex-wrap items-center gap-3 mb-4">
+          <div className="flex items-center gap-1">
+            <button onClick={() => setWeek(addDays(week, -7))} disabled={week <= thisWeek} className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30" aria-label="Previous week"><ChevronLeft className="w-4 h-4" /></button>
+            <div className="text-sm w-44 text-center" style={{ fontWeight: 600 }}>Week of {istDay(istMoment(week, "12:00"))}</div>
+            <button onClick={() => setWeek(addDays(week, 7))} className="p-1.5 rounded-md hover:bg-muted" aria-label="Next week"><ChevronRight className="w-4 h-4" /></button>
+          </div>
+          <div className="flex items-center gap-1 bg-muted rounded-lg p-1 text-xs" role="radiogroup" aria-label="Type of time to open">
+            {(["consultation", "discovery"] as SlotKind[]).map(k => (
+              <button key={k} role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
+                className={`px-3 py-1.5 rounded-md ${mode === k ? (k === "discovery" ? "bg-accent text-white" : "bg-primary text-white") : "text-muted-foreground"}`}>
+                Open {kindLabel(k).toLowerCase()}s ({minutesFor(k)} min)
+              </button>
+            ))}
+          </div>
+          <button onClick={copyLastWeek} className={btnSmall + " ml-auto"}><Copy className="w-3 h-3" aria-hidden />Copy last week's times</button>
+        </div>
+        <ErrorNote error={error} />
+        {loading && !data ? <Spinner /> : (
+          <table className="w-full text-xs min-w-[640px] mt-2">
+            <thead>
+              <tr><th className="w-12" />{days.map(d => <th key={d} className="py-2 text-muted-foreground" style={{ fontWeight: 500 }}>{istDay(istMoment(d, "12:00"))}</th>)}</tr>
+            </thead>
+            <tbody>
+              {times.map(t => (
+                <tr key={t}>
+                  <td className="pr-2 py-0.5 text-muted-foreground">{t}</td>
+                  {days.map(d => {
+                    const key = `${d}|${t}`;
+                    const slot = data?.byKey.get(key);
+                    const who = slot && data?.booked.get(slot.id);
+                    const past = isPast(istMoment(d, t));
+                    const cls = who ? "bg-primary text-white border-primary"
+                      : slot ? (slot.kind === "discovery" ? "bg-accent/15 border-accent text-accent" : "bg-primary/10 border-primary text-primary")
+                      : past ? "border-transparent bg-muted/40" : "border-border hover:border-primary/50 text-transparent";
+                    return (
+                      <td key={key} className="p-0.5">
+                        <button disabled={past || Boolean(who)} onClick={() => toggle(d, t)} title={who ? `Booked: ${who}` : undefined}
+                          className={`w-full h-8 rounded-md border truncate px-1 ${cls}`}
+                          aria-label={`${istDay(istMoment(d, "12:00"))} ${t}: ${who ? `booked by ${who}` : slot ? `open for ${kindLabel(slot.kind).toLowerCase()}` : "closed"}`}>
+                          {who ? who.split(" ")[0] : slot ? (slot.kind === "discovery" ? "Discovery" : "Consult") : "·"}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+        <div className="flex flex-wrap gap-4 mt-4 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary/10 border border-primary" />Open for consultation</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-accent/15 border border-accent" />Open for discovery call</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary" />Booked</span>
+          <span className="ml-auto">{saving > 0 ? "Saving…" : `${count} open or booked this week · all changes saved`}</span>
+        </div>
+      </Card>
+    </Page>
+  );
+}
