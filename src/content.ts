@@ -71,7 +71,7 @@ export const enquiry = {
    * While this is null, the form opens the visitor's email app addressed to
    * `email` below instead.
    */
-  formEndpoint: null as string | null,
+  formEndpoint: "https://formspree.io/f/maejarpy" as string | null,
   /** Clinic email that receives enquiries. */
   email: null as string | null,
   /** Link to the privacy notice page or PDF, once written. */
