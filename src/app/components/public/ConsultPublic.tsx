@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type FormEvent } from "react";
-import { Mail, ClipboardList, CalendarCheck, Video, CheckCircle, Info, GraduationCap, ShieldCheck, AlertCircle } from "lucide-react";
-import { site, doctor, consultation, fees, enquiry } from "../../../content";
+import { Mail, ClipboardList, CalendarCheck, Video, CheckCircle, Info, GraduationCap, ShieldCheck, AlertCircle, PhoneCall, UserCheck } from "lucide-react";
+import { site, doctor, consultation, fees, enquiry, discoveryCall } from "../../../content";
+import { portalReady } from "../../../lib/supabase";
 
 type Nav = (p: string) => void;
 
@@ -10,7 +11,17 @@ const inputCls =
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
 const usd = (n: number) => "US$" + n;
 
-const steps = [
+const callName = `${discoveryCall.free ? "free " : ""}${discoveryCall.minutes}-minute discovery call`;
+
+const portalSteps = [
+  { icon: PhoneCall, title: "Book a discovery call", desc: `Choose a time for a ${callName}. Booking creates your patient login.` },
+  { icon: UserCheck, title: "Confirmation", desc: "After the call, Dr. Saravanan confirms whether a consultation is right for you." },
+  { icon: ClipboardList, title: "Questionnaire & reports", desc: "You share your health history and any recent medical reports through your patient page." },
+  { icon: CalendarCheck, title: "Book a consultation", desc: "You choose an available time for your consultation." },
+  { icon: Video, title: "Consultation", desc: `A ${consultation.durationMinutes}-minute ${consultation.mode} consultation at the booked time.` },
+];
+
+const enquirySteps = [
   { icon: Mail, title: "Send an enquiry", desc: "Tell us briefly about your health concern using the enquiry form." },
   { icon: CheckCircle, title: "Confirmation", desc: "If a consultation is appropriate, the clinic replies by email with the next steps." },
   { icon: ClipboardList, title: "Questionnaire & reports", desc: "You share your health history and any recent medical reports before the appointment." },
@@ -72,6 +83,13 @@ export function FeeCards({ detailed = false }: { detailed?: boolean }) {
   );
 }
 
+/** The main call to action: book a discovery call once the portal is live, otherwise send an enquiry. */
+function MainCta({ onNavigate, className = "" }: { onNavigate: Nav; className?: string }) {
+  return portalReady
+    ? <button onClick={() => onNavigate("book")} className={`bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm hover:bg-primary/90 ${className}`}>Book a {callName}</button>
+    : <button onClick={() => onNavigate("enquiry")} className={`bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm hover:bg-primary/90 ${className}`}>Send an enquiry</button>;
+}
+
 export function HomePage({ onNavigate }: { onNavigate: Nav }) {
   return (
     <>
@@ -83,7 +101,7 @@ export function HomePage({ onNavigate }: { onNavigate: Nav }) {
             {doctor.qualificationsLine && <p className="text-muted-foreground mb-2">{doctor.qualificationsLine}</p>}
             <p className="text-muted-foreground mb-8 max-w-xl leading-relaxed">{consultation.summary}</p>
             <div className="flex flex-wrap gap-3">
-              <button onClick={() => onNavigate("enquiry")} className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm hover:bg-primary/90">Send an enquiry</button>
+              <MainCta onNavigate={onNavigate} />
               <button onClick={() => onNavigate("about")} className="border border-border px-5 py-2.5 rounded-lg text-sm hover:bg-muted">About {doctor.name}</button>
             </div>
           </div>
@@ -94,7 +112,7 @@ export function HomePage({ onNavigate }: { onNavigate: Nav }) {
       <Section>
         <H2>How consultations work</H2>
         <ol className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {steps.map((s, i) => (
+          {(portalReady ? portalSteps : enquirySteps).map((s, i) => (
             <li key={i} className="bg-card border border-border rounded-xl p-4">
               <s.icon className="w-5 h-5 text-primary mb-3" aria-hidden />
               <div className="text-sm text-foreground mb-1" style={{ fontWeight: 600 }}>{i + 1}. {s.title}</div>
@@ -170,7 +188,7 @@ export function AboutPage({ onNavigate }: { onNavigate: Nav }) {
           <ul className="space-y-2 text-sm text-muted-foreground">
             {consultation.approach.map(a => <li key={a.title}><span className="text-foreground">{a.title}.</span> {a.text}</li>)}
           </ul>
-          <button onClick={() => onNavigate("enquiry")} className="mt-8 bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm">Send an enquiry</button>
+          <MainCta onNavigate={onNavigate} className="mt-8" />
         </div>
       </div>
     </Section>
@@ -206,8 +224,8 @@ export function ConsultationsPage({ onNavigate }: { onNavigate: Nav }) {
       <p className="text-xs text-muted-foreground mt-3 mb-12">All consultations are {consultation.durationMinutes} minutes and take place {consultation.mode}.</p>
 
       <div className="bg-secondary/50 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-foreground">To request a consultation, please send an enquiry first.</p>
-        <button onClick={() => onNavigate("enquiry")} className="bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm">Send an enquiry</button>
+        <p className="text-sm text-foreground">{portalReady ? `Consultations start with a ${callName}.` : "To request a consultation, please send an enquiry first."}</p>
+        <MainCta onNavigate={onNavigate} />
       </div>
     </Section>
   );

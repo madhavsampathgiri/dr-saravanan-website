@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Menu, X, Leaf } from "lucide-react";
-import { site } from "../../../content";
+import { site, discoveryCall } from "../../../content";
+import { portalReady } from "../../../lib/supabase";
+import { useAuth } from "../../../lib/auth";
 
 export const navLinks = [
   { label: "Home", page: "home" },
@@ -11,6 +13,14 @@ export const navLinks = [
 
 export function PublicNav({ currentPage }: { currentPage: string }) {
   const [open, setOpen] = useState(false);
+  const { session, profile } = useAuth();
+  const myPage = profile?.role === "doctor" ? "#/doctor" : "#/patient";
+  const account = !portalReady ? null : session
+    ? { label: profile?.role === "doctor" ? "Doctor portal" : "My page", href: myPage }
+    : { label: "Log in", href: "#/login" };
+  const cta = portalReady
+    ? { label: discoveryCall.free ? "Book a free call" : "Book a call", href: "#/book" }
+    : { label: "Send Enquiry", href: "#/enquiry" };
   const href = (p: string) => (p === "home" ? "#/" : `#/${p}`);
   return (
     <nav className="sticky top-0 z-50 bg-white/95 backdrop-blur-sm border-b border-border" aria-label="Main">
@@ -27,7 +37,10 @@ export function PublicNav({ currentPage }: { currentPage: string }) {
             </a>
           ))}
         </div>
-        <a href="#/enquiry" className="hidden md:inline-block bg-primary text-primary-foreground text-sm px-4 py-2 rounded-lg hover:bg-primary/90">Send Enquiry</a>
+        <div className="hidden md:flex items-center gap-2">
+          {account && <a href={account.href} className="px-3 py-1.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted">{account.label}</a>}
+          <a href={cta.href} aria-current={currentPage === "book" ? "page" : undefined} className="bg-primary text-primary-foreground text-sm px-4 py-2 rounded-lg hover:bg-primary/90">{cta.label}</a>
+        </div>
         <button className="md:hidden p-2 text-muted-foreground" onClick={() => setOpen(!open)} aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open}>
           {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
         </button>
@@ -37,6 +50,8 @@ export function PublicNav({ currentPage }: { currentPage: string }) {
           {navLinks.map(l => (
             <a key={l.page} href={href(l.page)} onClick={() => setOpen(false)} className="block px-3 py-2 text-sm text-foreground hover:bg-muted rounded-md">{l.label}</a>
           ))}
+          {account && <a href={account.href} onClick={() => setOpen(false)} className="block px-3 py-2 text-sm text-foreground hover:bg-muted rounded-md">{account.label}</a>}
+          {portalReady && <a href={cta.href} onClick={() => setOpen(false)} className="block mt-2 text-center bg-primary text-primary-foreground text-sm px-4 py-2 rounded-lg">{cta.label}</a>}
         </div>
       )}
     </nav>

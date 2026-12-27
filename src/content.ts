@@ -77,3 +77,37 @@ export const enquiry = {
   /** Link to the privacy notice page or PDF, once written. */
   privacyNoticeUrl: null as string | null,
 };
+
+export const discoveryCall = {
+  /** Length of a discovery call, in minutes. */
+  minutes: 15,
+  /** Set to false if discovery calls are charged for. */
+  free: true,
+  /** How the call happens; shown on the booking page. */
+  how: "Dr. Saravanan's clinic will call you on the phone number you give, or send a video link to your patient page before the call.",
+  /** Short description on the booking page. */
+  summary:
+    "A short introductory call to talk about your health concern and whether a consultation is right for you. Booking one also creates your patient login.",
+};
+
+export const portal = {
+  /**
+   * Supabase connection (Supabase dashboard -> Project Settings -> API).
+   * These two values are public by design and safe to put here. Never use
+   * the secret "service_role" key. While either is null, the website shows
+   * only the public pages, exactly as before.
+   */
+  supabaseUrl: null as string | null,
+  supabaseKey: null as string | null,
+
+  /**
+   * While true, every patient page shows a notice asking people to use
+   * made-up details only. Turn it off only once the privacy notice and
+   * data-protection checks are done and the doctor approves real use.
+   */
+  testMode: true,
+
+  /** Hours shown on the doctor's weekly availability grid (India time). */
+  dayStart: "08:00",
+  dayEnd: "21:00",
+};

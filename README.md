@@ -1,7 +1,10 @@
 # Dr. Saravanan · public website
 
 Public website for Dr. Saravanan's online consultations: Home, About, Consultations and an enquiry form.
-Built with React + Vite + Tailwind. Phase 1 of the consultation portal (patient and doctor portals come later).
+Built with React + Vite + Tailwind, with Supabase for logins and data.
+
+Three views: the public website, the patient portal (`#/patient`) and the doctor portal (`#/doctor`).
+Until Supabase is connected, only the public website shows, exactly as before.
 
 ## Editing the content
 
@@ -15,6 +18,31 @@ Put the doctor's photo in `public/` and set `doctor.photo` to its file name.
 2. Paste its endpoint into `enquiry.formEndpoint` in `src/content.ts` and set `enquiry.email`.
 
 Until then the form shows "Online enquiries are still being set up".
+
+## Patient and doctor portals (Supabase)
+
+How it works: a visitor books a discovery call (`#/book`), which creates their patient login.
+The doctor confirms them after the call; that opens the health questionnaire, report uploads
+and consultation booking. The doctor opens bookable times each week on the availability grid.
+Discovery call length and whether it is free are in `discoveryCall` in `src/content.ts`.
+
+To connect a Supabase project (or set up a new one):
+
+1. In the Supabase dashboard, open **SQL Editor**, paste all of `supabase/schema.sql` and run it.
+2. **Authentication → URL Configuration**: set Site URL to the website address and add it to Redirect URLs.
+3. **Authentication → Users → Add user**: create the doctor's login, then run the SQL at the bottom of `schema.sql`
+   with the doctor's email to make it the doctor account.
+4. **Project Settings → API**: copy the Project URL and the publishable (anon) key into `portal.supabaseUrl`
+   and `portal.supabaseKey` in `src/content.ts` (or Vercel env vars `VITE_SUPABASE_URL` / `VITE_SUPABASE_KEY`).
+   Never use the secret service_role key.
+5. Emails: Supabase's built-in email only sends a few messages an hour. Before real patients, set up
+   custom SMTP (Authentication → Emails → SMTP), or turn off "Confirm email" while testing.
+
+`portal.testMode` shows a "use made-up details only" notice on every portal page. Leave it on until the
+privacy notice and data-protection checks are done.
+
+The clinic is emailed (through the Formspree form) when someone books, cancels, sends the questionnaire
+or uploads reports. Those emails carry names and times only, never health details.
 
 ## Search engines
 
