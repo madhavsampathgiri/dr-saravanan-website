@@ -271,12 +271,9 @@ export function EnquiryPage() {
               <select id="f-country" name="country" className={inputCls}><option>India</option><option>Outside India</option></select>
             </div>
             <div>
-              <label htmlFor="f-concern" className="block text-sm mb-1.5">Main health concern</label>
-              <select id="f-concern" name="concern" className={inputCls}>{consultation.areas.map(a => <option key={a.name}>{a.name}</option>)}<option>Other</option></select>
-            </div>
-            <div>
-              <label htmlFor="f-msg" className="block text-sm mb-1.5">Brief description</label>
-              <textarea id="f-msg" name="message" rows={4} required className={`${inputCls} resize-none`} placeholder="Symptoms, how long, current medication…" />
+              <label htmlFor="f-msg" className="block text-sm mb-1.5">What would you like help with?</label>
+              <textarea id="f-msg" name="message" rows={4} required className={`${inputCls} resize-none`} placeholder="A few lines about your health concern and how long you have had it." />
+              <p className="text-xs text-muted-foreground mt-1.5">Please keep this brief and leave out detailed medical information or reports. You can share those securely once a consultation is arranged.</p>
             </div>
             <label className="flex gap-2 text-xs text-muted-foreground">
               <input type="checkbox" name="consent" value="yes" required className="mt-0.5 accent-primary" />
