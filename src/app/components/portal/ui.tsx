@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AlertCircle, AlertTriangle, CheckCircle, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { AlertCircle, AlertTriangle, CheckCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { friendlyError } from "../../../lib/supabase";
 import type { BookingStatus, PatientStatus } from "../../../lib/types";
 import { bookingStatusLabel } from "../../../lib/types";
@@ -106,4 +106,18 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
 export function must<T>(res: { data: T; error: unknown }): T {
   if (res.error) throw res.error;
   return res.data;
+}
+
+/** A password box with a Show/Hide button. Takes the same props as <input>. */
+export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? "text" : "password"} className={`${inputCls} pr-16`} autoCapitalize="none" spellCheck={false} />
+      <button type="button" onClick={() => setShown(s => !s)} aria-pressed={shown} aria-label={shown ? "Hide password" : "Show password"}
+        className="absolute inset-y-0 right-0 px-3 flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+        {shown ? <EyeOff className="w-4 h-4" aria-hidden /> : <Eye className="w-4 h-4" aria-hidden />}{shown ? "Hide" : "Show"}
+      </button>
+    </div>
+  );
 }

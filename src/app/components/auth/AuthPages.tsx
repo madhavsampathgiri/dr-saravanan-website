@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { db } from "../../../lib/supabase";
 import { useAuth } from "../../../lib/auth";
-import { ErrorNote, SuccessNote, display, inputCls, btnPrimary } from "../portal/ui";
+import { PasswordInput, ErrorNote, SuccessNote, display, inputCls, btnPrimary } from "../portal/ui";
 
 /** Where Supabase email links send people back to. */
 export const siteHome = () => window.location.origin + window.location.pathname;
@@ -36,7 +36,7 @@ export function LoginPage() {
     <AuthCard title="Log in" sub={<>For patients and the doctor. New here? <a href="#/book" className="text-primary underline">Book a discovery call</a> to create your login.</>}>
       <form className="space-y-4" onSubmit={onSubmit}>
         <div><label htmlFor="l-email" className="block text-sm mb-1.5">Email</label><input id="l-email" name="email" type="email" required autoComplete="email" className={inputCls} /></div>
-        <div><label htmlFor="l-pw" className="block text-sm mb-1.5">Password</label><input id="l-pw" name="password" type="password" required autoComplete="current-password" className={inputCls} /></div>
+        <div><label htmlFor="l-pw" className="block text-sm mb-1.5">Password</label><PasswordInput id="l-pw" name="password" required autoComplete="current-password" /></div>
         <ErrorNote error={error} />
         <button disabled={busy} className={`w-full ${btnPrimary}`}>{busy ? "Logging in…" : "Log in"}</button>
         <a href="#/forgot-password" className="block text-center text-sm text-primary hover:underline">Forgot your password?</a>
@@ -93,8 +93,8 @@ export function NewPasswordForm({ onDone }: { onDone?: () => void }) {
 
   return (
     <form className="space-y-4" onSubmit={onSubmit}>
-      <div><label htmlFor="n-pw" className="block text-sm mb-1.5">New password</label><input id="n-pw" name="password" type="password" minLength={8} required autoComplete="new-password" className={inputCls} /></div>
-      <div><label htmlFor="n-pw2" className="block text-sm mb-1.5">Type it again</label><input id="n-pw2" name="confirm" type="password" minLength={8} required autoComplete="new-password" className={inputCls} /></div>
+      <div><label htmlFor="n-pw" className="block text-sm mb-1.5">New password</label><PasswordInput id="n-pw" name="password" minLength={8} required autoComplete="new-password" /></div>
+      <div><label htmlFor="n-pw2" className="block text-sm mb-1.5">Type it again</label><PasswordInput id="n-pw2" name="confirm" minLength={8} required autoComplete="new-password" /></div>
       <ErrorNote error={error} />
       {done && <SuccessNote>Your password has been changed.</SuccessNote>}
       <button disabled={busy} className={btnPrimary}>{busy ? "Saving…" : "Save new password"}</button>

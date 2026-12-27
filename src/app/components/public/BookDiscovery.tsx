@@ -6,7 +6,7 @@ import { when } from "../../../lib/time";
 import type { Slot } from "../../../lib/types";
 import { discoveryCall, enquiry, site } from "../../../content";
 import { SlotPicker } from "../portal/SlotPicker";
-import { ErrorNote, display, inputCls, btnPrimary } from "../portal/ui";
+import { PasswordInput, ErrorNote, display, inputCls, btnPrimary } from "../portal/ui";
 import { siteHome } from "../auth/AuthPages";
 
 /** Let the clinic know by email (via the enquiry form service). No health details are sent. */
@@ -125,7 +125,7 @@ export function BookDiscoveryPage() {
                 <label htmlFor="b-country" className="block text-sm mb-1.5">Country of residence</label>
                 <select id="b-country" name="country" className={inputCls}><option>India</option><option>Outside India</option></select>
               </div>
-              <div className="sm:col-span-2"><label htmlFor="b-pw" className="block text-sm mb-1.5">Choose a password (at least 8 characters)</label><input id="b-pw" name="password" type="password" minLength={8} required autoComplete="new-password" className={inputCls} /></div>
+              <div className="sm:col-span-2"><label htmlFor="b-pw" className="block text-sm mb-1.5">Choose a password (at least 8 characters)</label><PasswordInput id="b-pw" name="password" minLength={8} required autoComplete="new-password" /></div>
             </div>
             <label className="flex gap-2 text-xs text-muted-foreground">
               <input type="checkbox" required className="mt-0.5 accent-primary" />
