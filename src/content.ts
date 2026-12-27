@@ -97,8 +97,8 @@ export const portal = {
    * the secret "service_role" key. While either is null, the website shows
    * only the public pages, exactly as before.
    */
-  supabaseUrl: null as string | null,
-  supabaseKey: null as string | null,
+  supabaseUrl: "https://dhpdiopcscrmqdwfljkb.supabase.co" as string | null,
+  supabaseKey: "sb_publishable_9AJWysERRhbXyg_g676yug_pIaIxDK7" as string | null,
 
   /**
    * While true, every patient page shows a notice asking people to use
