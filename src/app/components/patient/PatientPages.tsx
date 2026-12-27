@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Calendar, CheckCircle, Circle, Video, X, Lock, PhoneCall } from "lucide-react";
 import { db } from "../../../lib/supabase";
 import { useAuth } from "../../../lib/auth";
-import { when, isPast } from "../../../lib/time";
+import { when, isPast, istLongDay } from "../../../lib/time";
 import { kindLabel, type Booking, type Slot } from "../../../lib/types";
 import { consultation, discoveryCall, fees } from "../../../content";
 import { SlotPicker } from "../portal/SlotPicker";
@@ -20,25 +20,25 @@ function useMyBookings() {
   return useLoad(async () => {
     if (!profile) return [] as Booking[];
     return must(await db().from("bookings").select("*").eq("patient_id", profile.id).order("starts_at")) as Booking[];
-  }, [profile?.id]);
+  }, [profile?.id], `pt:bookings:${profile?.id}`);
 }
 
 function useMyProgress() {
   const { profile } = useAuth();
   return useLoad(async () => {
-    if (!profile || profile.status !== "confirmed") return { questionnaire: false, reports: 0 };
+    if (!profile || profile.status === "declined") return { questionnaire: false, reports: 0 };
     const [q, r] = await Promise.all([
       db().from("questionnaires").select("submitted_at").eq("patient_id", profile.id).maybeSingle(),
       db().from("reports").select("id", { count: "exact", head: true }).eq("patient_id", profile.id),
     ]);
     return { questionnaire: Boolean(q.data?.submitted_at), reports: r.count ?? 0 };
-  }, [profile?.id, profile?.status]);
+  }, [profile?.id, profile?.status], `pt:progress:${profile?.id}:${profile?.status}`);
 }
 
 function BookingRow({ b, onCancel }: { b: Booking; onCancel?: () => void }) {
   const upcoming = b.status === "booked" && !isPast(b.starts_at);
   return (
-    <div className="bg-card border border-border rounded-xl p-4 flex flex-wrap items-center gap-3">
+    <div className="surface rounded-2xl p-4 flex flex-wrap items-center gap-3">
       {b.kind === "discovery" ? <PhoneCall className="w-5 h-5 text-primary" aria-hidden /> : <Calendar className="w-5 h-5 text-primary" aria-hidden />}
       <div className="flex-1 min-w-0">
         <div className="text-sm text-foreground">{when(b.starts_at)}</div>
@@ -61,10 +61,11 @@ export function PatientDashboard() {
   const next = bookings?.find(b => b.status === "booked" && !isPast(b.starts_at));
   const hadDiscovery = bookings?.some(b => b.kind === "discovery" && b.status !== "cancelled");
   const first = profile.full_name.split(" ")[0];
+  const declined = profile.status === "declined";
 
   return (
     <Page>
-      <PageTitle title={first ? `Welcome, ${first}` : "Welcome"} sub="Your appointments and what to do next." />
+      <PageTitle eyebrow={istLongDay(new Date())} title={first ? `Welcome, ${first}` : "Welcome"} sub="Your appointments and what to do next." />
 
       {profile.status === "declined" && (
         <div className="mb-4"><Notice>Dr. Saravanan's clinic has let you know by email about the next steps. Please contact the clinic if you have questions.</Notice></div>
@@ -95,16 +96,16 @@ export function PatientDashboard() {
           <div className="text-xs uppercase tracking-wide text-muted-foreground mb-3">Your steps</div>
           <ol className="space-y-2 text-sm">
             <Step done={Boolean(hadDiscovery)} label="Book a discovery call" href={hadDiscovery ? undefined : "#/book"} />
+            <Step done={Boolean(progress?.questionnaire)} locked={declined} label="Fill in the health questionnaire" href="#/patient/questionnaire" />
+            <Step done={Boolean(progress?.reports)} locked={declined} label="Upload recent medical reports" href="#/patient/reports" />
             <Step done={profile.status === "confirmed"} label="Dr. Saravanan confirms you as a patient" note={profile.status === "new" ? "after your call" : undefined} />
-            <Step done={Boolean(progress?.questionnaire)} locked={profile.status !== "confirmed"} label="Fill in the health questionnaire" href="#/patient/questionnaire" />
-            <Step done={Boolean(progress?.reports)} locked={profile.status !== "confirmed"} label="Upload recent medical reports" href="#/patient/reports" />
             <Step done={Boolean(bookings?.some(b => b.kind === "consultation" && b.status !== "cancelled"))} locked={profile.status !== "confirmed"} label="Book a consultation" href="#/patient/appointments" />
           </ol>
         </Card>
       </div>
 
       {profile.status === "new" && (
-        <Notice>After your discovery call, Dr. Saravanan will confirm whether a consultation is right for you. Once confirmed, the health questionnaire, report uploads and consultation booking open here.</Notice>
+        <Notice>You can fill in the health questionnaire and upload recent reports now, so Dr. Saravanan can read them before your call. After the call, Dr. Saravanan confirms whether a consultation is right for you, and consultation booking opens here.</Notice>
       )}
     </Page>
   );
@@ -156,7 +157,7 @@ export function PatientAppointments() {
 
   return (
     <Page>
-      <PageTitle title="Appointments" sub={`Consultations are ${consultation.durationMinutes} minutes and take place ${consultation.mode}. Times are in India time (IST).`} />
+      <PageTitle eyebrow="Your visits" title="Appointments" sub={`Consultations are ${consultation.durationMinutes} minutes and take place ${consultation.mode}. Times are in India time (IST).`} />
 
       <Card className="mb-6">
         <h2 className="text-sm mb-4" style={{ fontWeight: 600 }}>Book a consultation</h2>
@@ -216,7 +217,7 @@ export function PatientProfile() {
 
   return (
     <Page>
-      <PageTitle title="My details" />
+      <PageTitle eyebrow="Account" title="My details" />
       <Card className="mb-6 max-w-2xl">
         <form className="space-y-4" onSubmit={save}>
           <div className="grid sm:grid-cols-2 gap-4">
@@ -242,7 +243,7 @@ export function PatientProfile() {
   );
 }
 
-/** Shown in place of the questionnaire and reports until the doctor confirms the patient. */
+/** Shown in place of the questionnaire and reports for a patient the doctor has declined. */
 export function LockedUntilConfirmed({ what }: { what: string }) {
   return (
     <Page>
@@ -251,8 +252,8 @@ export function LockedUntilConfirmed({ what }: { what: string }) {
         <div className="flex gap-3 text-sm">
           <Lock className="w-5 h-5 text-muted-foreground shrink-0" aria-hidden />
           <div>
-            <p className="text-foreground mb-1">This opens once Dr. Saravanan has confirmed you as a patient.</p>
-            <p className="text-muted-foreground">That usually happens after your discovery call. You'll see it here as soon as it does.</p>
+            <p className="text-foreground mb-1">This isn't available for your account.</p>
+            <p className="text-muted-foreground">Please contact Dr. Saravanan's clinic if you have questions.</p>
           </div>
         </div>
       </Card>

@@ -39,7 +39,8 @@ export const questionnaire: QuestionSection[] = [
     questions: [
       { id: "height_cm", label: "Height (cm)", type: "number" },
       { id: "weight_kg", label: "Weight (kg)", type: "number" },
-      { id: "diet", label: "Diet", type: "select", options: ["Vegetarian", "Eggetarian", "Non-vegetarian", "Vegan", "Other"] },
+      { id: "diet", label: "Diet (tick all that apply)", type: "checkboxes", options: ["Vegetarian (with dairy)", "Eggetarian", "Non-vegetarian", "Pescatarian (fish, no meat)", "Vegan", "Jain", "Sattvic", "No onion or garlic", "Gluten-free", "Diabetic diet", "Low-salt diet", "Keto / low-carb", "Intermittent fasting", "Mixed / no fixed pattern", "Other"] },
+      { id: "diet_notes", label: "Anything else about how you eat (fasting days, food restrictions, meal times)", type: "textarea" },
       { id: "activity", label: "Physical activity", type: "select", options: ["Mostly sitting", "Light (walks)", "Moderate (3–4 days a week)", "Active (5+ days a week)"] },
       { id: "sleep", label: "Sleep per night", type: "select", options: ["Less than 5 hours", "5–6 hours", "6–7 hours", "7–8 hours", "More than 8 hours"] },
       { id: "stress", label: "Stress level", type: "radio", options: ["Low", "Moderate", "High"] },

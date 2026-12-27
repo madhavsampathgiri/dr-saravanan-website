@@ -76,7 +76,7 @@ export function BookDiscoveryPage() {
     return (
       <section className="py-14 sm:py-16">
         <div className="max-w-xl mx-auto px-4">
-          <div className="bg-card border border-border rounded-2xl p-8 text-center" role="status">
+          <div className="surface rounded-2xl p-8 text-center" role="status">
             <CheckCircle className="w-10 h-10 text-primary mx-auto mb-3" aria-hidden />
             <h1 className="text-foreground mb-2" style={{ ...display, fontSize: "1.6rem" }}>Your discovery call is booked</h1>
             <p className="text-foreground mb-4">{when(done.at)}</p>
@@ -100,13 +100,13 @@ export function BookDiscoveryPage() {
         <h1 className="text-foreground mb-2" style={{ ...display, fontSize: "2rem" }}>Book a {callType}</h1>
         <p className="text-sm text-muted-foreground mb-6 max-w-2xl">{discoveryCall.summary}</p>
 
-        <div className="bg-card border border-border rounded-2xl p-6 mb-6">
+        <div className="surface rounded-2xl p-6 mb-6">
           <h2 className="text-sm mb-4 flex items-center gap-2" style={{ fontWeight: 600 }}><PhoneCall className="w-4 h-4 text-primary" aria-hidden />1. Choose a time</h2>
           <SlotPicker kind="discovery" selected={slot} onSelect={s => { setSlot(s); setError(null); }} reloadKey={reloadKey} />
         </div>
 
         {signedInPatient ? (
-          <div className="bg-card border border-border rounded-2xl p-6 space-y-4">
+          <div className="surface rounded-2xl p-6 space-y-4">
             <p className="text-sm">Booking as <strong>{profile?.full_name || profile?.email}</strong>.</p>
             <ErrorNote error={error} />
             <button onClick={bookAsSignedIn} disabled={!slot || busy} className={btnPrimary}>{busy ? "Booking…" : slot ? `Book ${when(slot.starts_at, false)}` : "Choose a time above"}</button>
@@ -114,7 +114,7 @@ export function BookDiscoveryPage() {
         ) : session ? (
           <p className="text-sm text-muted-foreground">You're logged in as the doctor. Patients book from this page.</p>
         ) : (
-          <form className="bg-card border border-border rounded-2xl p-6 space-y-4" onSubmit={signUpAndBook}>
+          <form className="surface rounded-2xl p-6 space-y-4" onSubmit={signUpAndBook}>
             <h2 className="text-sm" style={{ fontWeight: 600 }}>2. Your details</h2>
             <p className="text-xs text-muted-foreground -mt-2">This creates your patient login. Already have one? <a href="#/login" className="text-primary underline">Log in</a> first.</p>
             <div className="grid sm:grid-cols-2 gap-4">

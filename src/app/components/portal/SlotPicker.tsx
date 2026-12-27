@@ -2,7 +2,15 @@ import { useMemo, useState } from "react";
 import { db } from "../../../lib/supabase";
 import { istDate, istDay, istTime, viewerIsInIndia } from "../../../lib/time";
 import type { Slot, SlotKind } from "../../../lib/types";
-import { Empty, ErrorNote, Spinner, must, useLoad } from "./ui";
+import { Empty, ErrorNote, Spinner, must, prefetch, useLoad } from "./ui";
+
+export async function fetchSlots(kind: SlotKind): Promise<Slot[]> {
+  const rows = must(await db().rpc("available_slots", { p_kind: kind })) as Omit<Slot, "kind">[];
+  return rows.map(r => ({ ...r, kind }));
+}
+
+/** Start finding open times early (e.g. on the home page) so the booking page opens instantly. */
+export const prefetchSlots = (kind: SlotKind) => prefetch(`slots:${kind}`, () => fetchSlots(kind));
 
 /** Shows the open times for one kind of appointment and lets the visitor pick one. */
 export function SlotPicker({ kind, selected, onSelect, reloadKey = 0 }: {
@@ -11,10 +19,7 @@ export function SlotPicker({ kind, selected, onSelect, reloadKey = 0 }: {
   onSelect: (s: Slot | null) => void;
   reloadKey?: number;
 }) {
-  const { data, error, loading } = useLoad(async () => {
-    const rows = must(await db().rpc("available_slots", { p_kind: kind })) as Omit<Slot, "kind">[];
-    return rows.map(r => ({ ...r, kind }));
-  }, [kind, reloadKey]);
+  const { data, error, loading } = useLoad(() => fetchSlots(kind), [kind, reloadKey], `slots:${kind}`);
 
   const days = useMemo(() => {
     const map = new Map<string, Slot[]>();

@@ -5,6 +5,7 @@ import { BookDiscoveryPage } from "./components/public/BookDiscovery";
 import { LoginPage, ForgotPasswordPage, SetNewPasswordPage } from "./components/auth/AuthPages";
 import { PortalLayout } from "./components/portal/PortalLayout";
 import { Spinner } from "./components/portal/ui";
+import { prefetchSlots } from "./components/portal/SlotPicker";
 import { PatientDashboard, PatientAppointments, PatientProfile } from "./components/patient/PatientPages";
 import { HealthQuestionnairePage, ReportsPage } from "./components/patient/HealthPages";
 import { DoctorDashboard, DoctorPatients, DoctorPatientRecord, DoctorAvailability, DoctorAppointments } from "./components/doctor/DoctorPages";
@@ -38,6 +39,12 @@ function Router() {
   }, []);
 
   const home = profile?.role === "doctor" ? "doctor" : "patient";
+
+  // Find open times in the background so the booking pages open without waiting.
+  useEffect(() => {
+    if (!portalReady || !ready || profile?.role === "doctor") return;
+    prefetchSlots(profile?.status === "confirmed" ? "consultation" : "discovery");
+  }, [ready, profile?.role, profile?.status]);
   const area = route.split("/")[0];
 
   // Move people to the right place once we know who they are.
@@ -79,7 +86,7 @@ function Router() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       <PublicNav currentPage={p || "home"} />
-      <main className="flex-1">
+      <main className="flex-1 page-in" key={p}>
         {p === "about" ? <AboutPage onNavigate={go} />
           : p === "consultations" ? <ConsultationsPage onNavigate={go} />
           : p === "enquiry" ? <EnquiryPage />

@@ -58,13 +58,13 @@ export function HealthQuestionnairePage() {
   const { data, loading, error, setData } = useLoad(async () => {
     if (!profile) return null;
     return must(await db().from("questionnaires").select("*").eq("patient_id", profile.id).maybeSingle()) as Questionnaire | null;
-  }, [profile?.id]);
+  }, [profile?.id], `pt:questionnaire:${profile?.id}`);
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
   const [saved, setSaved] = useState<null | "draft" | "submitted">(null);
 
   if (!profile) return null;
-  if (profile.status !== "confirmed") return <LockedUntilConfirmed what="Health questionnaire" />;
+  if (profile.status === "declined") return <LockedUntilConfirmed what="Health questionnaire" />;
 
   function collect(form: HTMLFormElement): Answers {
     const f = new FormData(form);
@@ -98,7 +98,7 @@ export function HealthQuestionnairePage() {
 
   return (
     <Page>
-      <PageTitle title="Health questionnaire" sub="Dr. Saravanan reads this before your consultation. You can come back and update it at any time." />
+      <PageTitle eyebrow="Your health" title="Health questionnaire" sub="Dr. Saravanan reads this before your consultation. You can come back and update it at any time." />
       {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : (
         <form ref={formRef} onSubmit={onSubmit} className="space-y-4" key={data?.updated_at ?? "new"}>
           {data?.submitted_at && <SuccessNote>Sent to Dr. Saravanan on {istDay(data.submitted_at)}. Changes you save now update it.</SuccessNote>}
@@ -142,14 +142,14 @@ export function ReportsPage() {
   const { data, loading, error, reload } = useLoad(async () => {
     if (!profile) return [] as Report[];
     return must(await db().from("reports").select("*").eq("patient_id", profile.id).order("uploaded_at", { ascending: false })) as Report[];
-  }, [profile?.id]);
+  }, [profile?.id], `pt:reports:${profile?.id}`);
   const [busy, setBusy] = useState(false);
   const [upError, setUpError] = useState<unknown>(null);
   const [uploaded, setUploaded] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
   if (!profile) return null;
-  if (profile.status !== "confirmed") return <LockedUntilConfirmed what="Medical reports" />;
+  if (profile.status === "declined") return <LockedUntilConfirmed what="Medical reports" />;
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -181,7 +181,7 @@ export function ReportsPage() {
 
   return (
     <Page>
-      <PageTitle title="Medical reports" sub="Share recent test results, scans or prescriptions so they can be read before your consultation." />
+      <PageTitle eyebrow="Your health" title="Medical reports" sub="Share recent test results, scans or prescriptions so they can be read before your consultation." />
       <Card className="mb-6">
         <label className={`flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary ${busy ? "opacity-60 pointer-events-none" : ""}`}>
           <Upload className="w-8 h-8 text-primary" aria-hidden />
@@ -192,7 +192,7 @@ export function ReportsPage() {
         <div className="mt-3"><ErrorNote error={upError} />{uploaded > 0 && <SuccessNote>{uploaded} {uploaded === 1 ? "file" : "files"} uploaded.</SuccessNote>}</div>
       </Card>
       {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : !data?.length ? <Empty>No reports uploaded yet.</Empty> : (
-        <div className="bg-card border border-border rounded-2xl divide-y divide-border">
+        <div className="surface rounded-2xl divide-y divide-border">
           {data.map(r => (
             <div key={r.id} className="p-4 flex flex-wrap items-center gap-3 text-sm">
               <FileText className="w-4 h-4 text-primary" aria-hidden />

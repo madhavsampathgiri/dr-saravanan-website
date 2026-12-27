@@ -1,5 +1,5 @@
 import { useState, type ReactNode, type FormEvent } from "react";
-import { Mail, ClipboardList, CalendarCheck, Video, CheckCircle, Info, GraduationCap, ShieldCheck, AlertCircle, PhoneCall, UserCheck } from "lucide-react";
+import { Clock, FileText, Mail, ClipboardList, CalendarCheck, Video, CheckCircle, Info, GraduationCap, ShieldCheck, AlertCircle, PhoneCall, UserCheck } from "lucide-react";
 import { site, doctor, consultation, fees, enquiry, discoveryCall } from "../../../content";
 import { portalReady } from "../../../lib/supabase";
 
@@ -15,8 +15,8 @@ const callName = `${discoveryCall.free ? "free " : ""}${discoveryCall.minutes}-m
 
 const portalSteps = [
   { icon: PhoneCall, title: "Book a discovery call", desc: `Choose a time for a ${callName}. Booking creates your patient login.` },
-  { icon: UserCheck, title: "Confirmation", desc: "After the call, Dr. Saravanan confirms whether a consultation is right for you." },
   { icon: ClipboardList, title: "Questionnaire & reports", desc: "You share your health history and any recent medical reports through your patient page." },
+  { icon: UserCheck, title: "Confirmation", desc: "After the call, Dr. Saravanan confirms whether a consultation is right for you." },
   { icon: CalendarCheck, title: "Book a consultation", desc: "You choose an available time for your consultation." },
   { icon: Video, title: "Consultation", desc: `A ${consultation.durationMinutes}-minute ${consultation.mode} consultation at the booked time.` },
 ];
@@ -31,14 +31,14 @@ const enquirySteps = [
 
 function Section({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
   return (
-    <section className={`py-14 sm:py-16 ${muted ? "bg-muted/40" : ""}`}>
-      <div className="max-w-5xl mx-auto px-4 sm:px-6">{children}</div>
+    <section className={`py-16 sm:py-20 ${muted ? "bg-secondary/30 border-y border-border" : ""}`}>
+      <div className="max-w-6xl mx-auto px-4 sm:px-6">{children}</div>
     </section>
   );
 }
 
 function H2({ children }: { children: ReactNode }) {
-  return <h2 className="text-foreground mb-6" style={{ ...display, fontSize: "1.6rem" }}>{children}</h2>;
+  return <h2 className="text-foreground mb-7 tracking-tight" style={{ ...display, fontSize: "clamp(1.6rem, 3vw, 2rem)", lineHeight: 1.2 }}>{children}</h2>;
 }
 
 function Photo({ className = "" }: { className?: string }) {
@@ -51,7 +51,7 @@ export function FeeCards({ detailed = false }: { detailed?: boolean }) {
   const i = fees.international;
   return (
     <div className="grid sm:grid-cols-2 gap-4">
-      <div className="bg-card border border-border rounded-2xl p-5">
+      <div className="surface rounded-2xl p-5">
         <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Patients in India</div>
         <div className="text-3xl text-foreground mb-1" style={display}>{inr(d.consultation + d.platform)}</div>
         <div className="text-sm text-muted-foreground">per {consultation.durationMinutes}-minute consultation</div>
@@ -62,7 +62,7 @@ export function FeeCards({ detailed = false }: { detailed?: boolean }) {
           </div>
         )}
       </div>
-      <div className="bg-card border border-border rounded-2xl p-5">
+      <div className="surface rounded-2xl p-5">
         <div className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Patients outside India</div>
         {i ? (
           <>
@@ -86,58 +86,72 @@ export function FeeCards({ detailed = false }: { detailed?: boolean }) {
 /** The main call to action: book a discovery call once the portal is live, otherwise send an enquiry. */
 function MainCta({ onNavigate, className = "" }: { onNavigate: Nav; className?: string }) {
   return portalReady
-    ? <button onClick={() => onNavigate("book")} className={`bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm hover:bg-primary/90 ${className}`}>Book a {callName}</button>
-    : <button onClick={() => onNavigate("enquiry")} className={`bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm hover:bg-primary/90 ${className}`}>Send an enquiry</button>;
+    ? <button onClick={() => onNavigate("book")} className={`bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm btn-primary ${className}`}>Book a {callName}</button>
+    : <button onClick={() => onNavigate("enquiry")} className={`bg-primary text-primary-foreground px-5 py-2.5 rounded-lg text-sm btn-primary ${className}`}>Send an enquiry</button>;
 }
 
 export function HomePage({ onNavigate }: { onNavigate: Nav }) {
+  const facts = [
+    { icon: Clock, label: `${consultation.durationMinutes}-minute consultations` },
+    { icon: Video, label: `Held ${consultation.mode}, from home` },
+    { icon: FileText, label: "Reports read before you meet" },
+  ];
   return (
-    <>
-      <section className="py-16 sm:py-20 border-b border-border">
-        <div className={`max-w-5xl mx-auto px-4 sm:px-6 grid gap-10 items-center ${doctor.photo ? "md:grid-cols-[1fr_260px]" : ""}`}>
+    <div className="page-in">
+      <section className="pt-16 pb-16 sm:pt-24 sm:pb-20 border-b border-border">
+        <div className={`max-w-6xl mx-auto px-4 sm:px-6 grid gap-12 items-center ${doctor.photo ? "md:grid-cols-[1fr_280px]" : ""}`}>
           <div>
-            <p className="text-sm text-primary mb-3">{site.tagline}</p>
-            <h1 className="text-foreground mb-3" style={{ ...display, fontSize: "clamp(2rem, 4.5vw, 3rem)" }}>{doctor.name}</h1>
+            <div className="eyebrow mb-4">{site.tagline}</div>
+            <h1 className="text-foreground mb-3 tracking-tight" style={{ ...display, fontSize: "clamp(2.2rem, 5vw, 3.3rem)", lineHeight: 1.1 }}>{doctor.name}</h1>
             {doctor.qualificationsLine && <p className="text-muted-foreground mb-2">{doctor.qualificationsLine}</p>}
             <p className="text-muted-foreground mb-8 max-w-xl leading-relaxed">{consultation.summary}</p>
             <div className="flex flex-wrap gap-3">
               <MainCta onNavigate={onNavigate} />
-              <button onClick={() => onNavigate("about")} className="border border-border px-5 py-2.5 rounded-lg text-sm hover:bg-muted">About {doctor.name}</button>
+              <button onClick={() => onNavigate("about")} className="bg-card border border-border px-5 py-2.5 rounded-lg text-sm hover:border-primary/30 hover:bg-muted">About {doctor.name}</button>
             </div>
+            <ul className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-muted-foreground">
+              {facts.map(f => <li key={f.label} className="flex items-center gap-2"><f.icon className="w-4 h-4 text-primary" aria-hidden />{f.label}</li>)}
+            </ul>
           </div>
-          <Photo className="hidden md:block" />
+          <Photo className="hidden md:block shadow-xl" />
         </div>
       </section>
 
-      <Section>
+      <Section muted>
+        <div className="eyebrow mb-2">The process</div>
         <H2>How consultations work</H2>
-        <ol className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <ol className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 relative">
           {(portalReady ? portalSteps : enquirySteps).map((s, i) => (
-            <li key={i} className="bg-card border border-border rounded-xl p-4">
-              <s.icon className="w-5 h-5 text-primary mb-3" aria-hidden />
-              <div className="text-sm text-foreground mb-1" style={{ fontWeight: 600 }}>{i + 1}. {s.title}</div>
+            <li key={i} className="surface lift rounded-2xl p-5 relative">
+              <div className="flex items-center justify-between mb-4">
+                <span className="w-9 h-9 rounded-full bg-secondary text-primary flex items-center justify-center"><s.icon className="w-4 h-4" aria-hidden /></span>
+                <span className="text-xs text-muted-foreground/70" style={display}>0{i + 1}</span>
+              </div>
+              <div className="text-sm text-foreground mb-1.5" style={{ fontWeight: 600 }}>{s.title}</div>
               <p className="text-xs text-muted-foreground leading-relaxed">{s.desc}</p>
             </li>
           ))}
         </ol>
       </Section>
 
-      <Section muted>
-        <div className="grid md:grid-cols-2 gap-10">
+      <Section>
+        <div className="grid md:grid-cols-2 gap-12">
           <div>
+            <div className="eyebrow mb-2">Areas</div>
             <H2>Areas of consultation</H2>
-            <ul className="space-y-2 text-sm text-foreground">
-              {consultation.areas.map(a => <li key={a.name} className="flex gap-2"><span className="text-primary">•</span>{a.name}</li>)}
+            <ul className="flex flex-wrap gap-2">
+              {consultation.areas.map(a => <li key={a.name} className="text-sm bg-card border border-border rounded-full px-3.5 py-1.5">{a.name}</li>)}
             </ul>
-            <button onClick={() => onNavigate("consultations")} className="mt-5 text-sm text-primary hover:underline">Consultation details →</button>
+            <button onClick={() => onNavigate("consultations")} className="mt-6 text-sm text-primary hover:underline underline-offset-4">Consultation details →</button>
           </div>
           <div>
+            <div className="eyebrow mb-2">Fees</div>
             <H2>Consultation fee</H2>
             <FeeCards />
           </div>
         </div>
       </Section>
-    </>
+    </div>
   );
 }
 
@@ -202,7 +216,7 @@ export function ConsultationsPage({ onNavigate }: { onNavigate: Nav }) {
       <H2>Approach</H2>
       <div className="grid md:grid-cols-3 gap-4 mb-12">
         {consultation.approach.map(a => (
-          <div key={a.title} className="bg-card border border-border rounded-xl p-4">
+          <div key={a.title} className="surface rounded-2xl p-4">
             <div className="text-sm text-foreground mb-1" style={{ fontWeight: 600 }}>{a.title}</div>
             <p className="text-xs text-muted-foreground leading-relaxed">{a.text}</p>
           </div>
@@ -212,7 +226,7 @@ export function ConsultationsPage({ onNavigate }: { onNavigate: Nav }) {
       <H2>Areas of consultation</H2>
       <div className="grid sm:grid-cols-2 gap-3 mb-12">
         {consultation.areas.map(a => (
-          <div key={a.name} className="bg-card border border-border rounded-xl p-4">
+          <div key={a.name} className="surface rounded-2xl p-4">
             <div className="text-sm text-foreground" style={{ fontWeight: 600 }}>{a.name}</div>
             {a.text && <p className="text-xs text-muted-foreground mt-1">{a.text}</p>}
           </div>
@@ -270,13 +284,13 @@ export function EnquiryPage() {
           Please tell us briefly about your health concern. The clinic will reply by email.
         </p>
         {status === "sent" ? (
-          <div className="bg-card border border-border rounded-2xl p-8 text-center" role="status">
+          <div className="surface rounded-2xl p-8 text-center" role="status">
             <CheckCircle className="w-10 h-10 text-primary mx-auto mb-3" aria-hidden />
             <div className="text-foreground mb-1" style={{ fontWeight: 600 }}>Thank you</div>
             <p className="text-sm text-muted-foreground">Your enquiry has been received. The clinic will reply by email.</p>
           </div>
         ) : (
-          <form className="bg-card border border-border rounded-2xl p-6 space-y-4" onSubmit={onSubmit}>
+          <form className="surface rounded-2xl p-6 space-y-4" onSubmit={onSubmit}>
             <input type="text" name="_gotcha" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
             <div className="grid sm:grid-cols-2 gap-4">
               <div><label htmlFor="f-name" className="block text-sm mb-1.5">Full name</label><input id="f-name" name="name" required className={inputCls} autoComplete="name" /></div>

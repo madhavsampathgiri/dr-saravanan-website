@@ -12,7 +12,7 @@ function AuthCard({ title, sub, children }: { title: string; sub?: ReactNode; ch
       <div className="max-w-md mx-auto px-4">
         <h1 className="text-foreground mb-2" style={{ ...display, fontSize: "2rem" }}>{title}</h1>
         {sub && <p className="text-sm text-muted-foreground mb-6">{sub}</p>}
-        <div className="bg-card border border-border rounded-2xl p-6">{children}</div>
+        <div className="surface rounded-2xl p-6">{children}</div>
       </div>
     </section>
   );

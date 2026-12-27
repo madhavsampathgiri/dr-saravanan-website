@@ -8,7 +8,8 @@
 -- Who can see what (enforced by the database, not just the website):
 --   * Anyone:   the start times of open, unbooked slots. Nothing else.
 --   * Patient:  their own profile, bookings, questionnaire and reports.
---               Questionnaire and report uploads only once confirmed.
+--               Questionnaire and uploads from sign-up (not if declined);
+--               consultation booking only once confirmed.
 --   * Doctor:   everything. An account becomes the doctor's only by the
 --               SQL at the bottom of this file, never from the website.
 -- =====================================================================
@@ -84,6 +85,11 @@ $$;
 create or replace function public.is_confirmed_patient() returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where id = auth.uid() and role = 'patient' and status = 'confirmed');
+$$;
+
+create or replace function public.is_active_patient() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'patient' and status <> 'declined');
 $$;
 
 -- ---------- Booking ---------------------------------------------------
@@ -216,7 +222,7 @@ grant update (reviewed_at) on public.reports to authenticated;
 grant execute on function public.available_slots(text) to anon, authenticated;
 grant execute on function public.book_slot(uuid), public.cancel_my_booking(uuid),
                           public.set_patient_status(uuid, text),
-                          public.is_doctor(), public.is_confirmed_patient() to authenticated;
+                          public.is_doctor(), public.is_confirmed_patient(), public.is_active_patient() to authenticated;
 
 -- profiles
 drop policy if exists "profiles read"   on public.profiles;
@@ -239,14 +245,14 @@ drop policy if exists "bookings doctor update" on public.bookings;
 create policy "bookings read"          on public.bookings for select to authenticated using (patient_id = auth.uid() or is_doctor());
 create policy "bookings doctor update" on public.bookings for update to authenticated using (is_doctor()) with check (is_doctor());
 
--- questionnaires: written by the confirmed patient, read by them and the doctor.
+-- questionnaires: written by the patient (unless declined), read by them and the doctor.
 drop policy if exists "questionnaire read"   on public.questionnaires;
 drop policy if exists "questionnaire add"    on public.questionnaires;
 drop policy if exists "questionnaire update" on public.questionnaires;
 create policy "questionnaire read"   on public.questionnaires for select to authenticated using (patient_id = auth.uid() or is_doctor());
-create policy "questionnaire add"    on public.questionnaires for insert to authenticated with check (patient_id = auth.uid() and is_confirmed_patient());
+create policy "questionnaire add"    on public.questionnaires for insert to authenticated with check (patient_id = auth.uid() and is_active_patient());
 create policy "questionnaire update" on public.questionnaires for update to authenticated
-  using (patient_id = auth.uid() and is_confirmed_patient()) with check (patient_id = auth.uid());
+  using (patient_id = auth.uid() and is_active_patient()) with check (patient_id = auth.uid());
 
 -- reports (the file list; the files themselves are in Storage below)
 drop policy if exists "reports read"          on public.reports;
@@ -255,7 +261,7 @@ drop policy if exists "reports remove"        on public.reports;
 drop policy if exists "reports doctor review" on public.reports;
 create policy "reports read"   on public.reports for select to authenticated using (patient_id = auth.uid() or is_doctor());
 create policy "reports add"    on public.reports for insert to authenticated with check (
-  patient_id = auth.uid() and is_confirmed_patient() and storage_path like auth.uid()::text || '/%');
+  patient_id = auth.uid() and is_active_patient() and storage_path like auth.uid()::text || '/%');
 create policy "reports remove" on public.reports for delete to authenticated using (patient_id = auth.uid() and reviewed_at is null);
 create policy "reports doctor review" on public.reports for update to authenticated using (is_doctor()) with check (is_doctor());
 
@@ -272,7 +278,7 @@ drop policy if exists "report files upload" on storage.objects;
 drop policy if exists "report files read"   on storage.objects;
 drop policy if exists "report files delete" on storage.objects;
 create policy "report files upload" on storage.objects for insert to authenticated with check (
-  bucket_id = 'reports' and (storage.foldername(name))[1] = auth.uid()::text and public.is_confirmed_patient());
+  bucket_id = 'reports' and (storage.foldername(name))[1] = auth.uid()::text and public.is_active_patient());
 create policy "report files read" on storage.objects for select to authenticated using (
   bucket_id = 'reports' and ((storage.foldername(name))[1] = auth.uid()::text or public.is_doctor()));
 create policy "report files delete" on storage.objects for delete to authenticated using (
