@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Calendar, Check, ChevronLeft, ChevronRight, Copy, Eye, FileText, Mail, Phone, PhoneCall, Video, X, Link as LinkIcon } from "lucide-react";
 import { db } from "../../../lib/supabase";
 import { useAuth } from "../../../lib/auth";
@@ -315,8 +315,7 @@ export function DoctorPatientRecord({ id }: { id: string }) {
 export function DoctorAvailability() {
   const [week, setWeek] = useState(() => mondayOf(istDate(new Date())));
   const [mode, setMode] = useState<SlotKind>("consultation");
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [error, setError] = useState<unknown>(null);
+    const [error, setError] = useState<unknown>(null);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(week, i)), [week]);
   const times = useMemo(() => timeRange(portal.dayStart, portal.dayEnd, 30), []);
   const from = istMoment(week, "00:00").toISOString();
@@ -335,22 +334,38 @@ export function DoctorAvailability() {
     return { byKey, booked };
   }, [from, to]);
 
-  async function toggle(day: string, time: string) {
+  // Clicks update the grid at once; saves run in the background, one at a
+  // time per box, and a failed save puts the box back as it was.
+  const queues = useRef(new Map<string, Promise<void>>());
+  const [saving, setSaving] = useState(0);
+
+  function toggle(day: string, time: string) {
     if (!data) return;
     const key = `${day}|${time}`;
     const existing = data.byKey.get(key);
     if (existing && data.booked.has(existing.id)) return;
-    setBusyKey(key); setError(null);
+    setError(null);
+    const apply = (fn: (m: Map<string, Slot>) => void) =>
+      setData(d => { if (!d) return d; const byKey = new Map(d.byKey); fn(byKey); return { ...d, byKey }; });
+
+    let op: () => Promise<void>;
     if (existing) {
-      const { error } = await db().from("slots").delete().eq("id", existing.id);
-      if (error) setError(error);
-      else { const byKey = new Map(data.byKey); byKey.delete(key); setData({ ...data, byKey }); }
+      apply(m => m.delete(key));
+      op = async () => {
+        const { error } = await db().from("slots").delete().eq("id", existing.id);
+        if (error) { setError(error); apply(m => { if (!m.has(key)) m.set(key, existing); }); }
+      };
     } else {
-      const { data: row, error } = await db().from("slots").insert({ starts_at: istMoment(day, time).toISOString(), kind: mode, minutes: minutesFor(mode) }).select().single();
-      if (error) setError(error);
-      else { const byKey = new Map(data.byKey); byKey.set(key, row as Slot); setData({ ...data, byKey }); }
+      const slot: Slot = { id: crypto.randomUUID(), starts_at: istMoment(day, time).toISOString(), kind: mode, minutes: minutesFor(mode) };
+      apply(m => m.set(key, slot));
+      op = async () => {
+        const { error } = await db().from("slots").insert(slot);
+        if (error) { setError(error); apply(m => { if (m.get(key)?.id === slot.id) m.delete(key); }); }
+      };
     }
-    setBusyKey(null);
+    setSaving(n => n + 1);
+    const next = (queues.current.get(key) ?? Promise.resolve()).then(op).finally(() => setSaving(n => n - 1));
+    queues.current.set(key, next);
   }
 
   async function copyLastWeek() {
@@ -408,8 +423,8 @@ export function DoctorAvailability() {
                       : past ? "border-transparent bg-muted/40" : "border-border hover:border-primary/50 text-transparent";
                     return (
                       <td key={key} className="p-0.5">
-                        <button disabled={past || Boolean(who) || busyKey === key} onClick={() => toggle(d, t)} title={who ? `Booked: ${who}` : undefined}
-                          className={`w-full h-8 rounded-md border truncate px-1 ${cls} ${busyKey === key ? "opacity-50" : ""}`}
+                        <button disabled={past || Boolean(who)} onClick={() => toggle(d, t)} title={who ? `Booked: ${who}` : undefined}
+                          className={`w-full h-8 rounded-md border truncate px-1 ${cls}`}
                           aria-label={`${istDay(istMoment(d, "12:00"))} ${t}: ${who ? `booked by ${who}` : slot ? `open for ${kindLabel(slot.kind).toLowerCase()}` : "closed"}`}>
                           {who ? who.split(" ")[0] : slot ? (slot.kind === "discovery" ? "Discovery" : "Consult") : "·"}
                         </button>
@@ -425,7 +440,7 @@ export function DoctorAvailability() {
           <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary/10 border border-primary" />Open for consultation</span>
           <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-accent/15 border border-accent" />Open for discovery call</span>
           <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary" />Booked</span>
-          <span className="ml-auto">{count} open or booked this week</span>
+          <span className="ml-auto">{saving > 0 ? "Saving…" : `${count} open or booked this week · all changes saved`}</span>
         </div>
       </Card>
     </Page>
