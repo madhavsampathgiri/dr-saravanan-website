@@ -15,7 +15,7 @@ const callName = `${discoveryCall.free ? "free " : ""}${discoveryCall.minutes}-m
 
 const portalSteps = [
   { icon: PhoneCall, title: "Book a discovery call", desc: `Choose a time for a ${callName}. Booking creates your patient login.` },
-  { icon: ClipboardList, title: "Questionnaire & reports", desc: "You share your health history and any recent medical reports through your patient page." },
+  { icon: ClipboardList, title: "Questionnaire & reports", desc: "You share your health history and any recent medical reports through your patient dashboard." },
   { icon: UserCheck, title: "Confirmation", desc: "After the call, Dr. Saravanan confirms whether a consultation is right for you." },
   { icon: CalendarCheck, title: "Book a consultation", desc: "You choose an available time for your consultation." },
   { icon: Video, title: "Consultation", desc: `A ${consultation.durationMinutes}-minute ${consultation.mode} consultation at the booked time.` },

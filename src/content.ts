@@ -84,7 +84,7 @@ export const discoveryCall = {
   /** Set to false if discovery calls are charged for. */
   free: true,
   /** How the call happens; shown on the booking page. */
-  how: "Dr. Saravanan's clinic will call you on the phone number you give, or send a video link to your patient page before the call.",
+  how: "Dr. Saravanan's clinic will call you on the phone number you give, or send a video link to your patient dashboard before the call.",
   /** Short description on the booking page. */
   summary:
     "A short introductory call to talk about your health concern and whether a consultation is right for you. Booking one also creates your patient login.",

@@ -6,7 +6,7 @@ import { portal, site } from "../../../content";
 interface NavItem { icon: ElementType; label: string; route: string; locked?: boolean }
 
 const patientNav = (declined: boolean): NavItem[] => [
-  { icon: LayoutDashboard, label: "My page", route: "patient" },
+  { icon: LayoutDashboard, label: "Dashboard", route: "patient" },
   { icon: Calendar, label: "Appointments", route: "patient/appointments" },
   { icon: FileText, label: "Health questionnaire", route: "patient/questionnaire", locked: declined },
   { icon: Upload, label: "Medical reports", route: "patient/reports", locked: declined },

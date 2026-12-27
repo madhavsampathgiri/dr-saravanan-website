@@ -16,7 +16,7 @@ export function PublicNav({ currentPage }: { currentPage: string }) {
   const { session, profile } = useAuth();
   const myPage = profile?.role === "doctor" ? "#/doctor" : "#/patient";
   const account = !portalReady ? null : session
-    ? { label: profile?.role === "doctor" ? "Doctor portal" : "My page", href: myPage }
+    ? { label: profile?.role === "doctor" ? "Doctor portal" : "My dashboard", href: myPage }
     : { label: "Log in", href: "#/login" };
   const cta = portalReady
     ? { label: discoveryCall.free ? "Book a free call" : "Book a call", href: "#/book" }

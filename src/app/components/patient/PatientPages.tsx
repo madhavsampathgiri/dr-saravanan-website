@@ -258,7 +258,7 @@ export function LockedUntilConfirmed({ what }: { what: string }) {
         </div>
       </Card>
       <div className="mt-4 flex gap-2">
-        <a href="#/patient" className={btnOutline}>Back to my page</a>
+        <a href="#/patient" className={btnOutline}>Back to dashboard</a>
       </div>
     </Page>
   );

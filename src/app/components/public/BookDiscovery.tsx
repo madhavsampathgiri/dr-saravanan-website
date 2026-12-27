@@ -65,7 +65,7 @@ export function BookDiscoveryPage() {
     if (error) return failed(error);
     // Supabase hides whether an email is already registered: no new identity means it was.
     if (data.user && data.user.identities && data.user.identities.length === 0) {
-      setError("This email already has a login. Please log in, then book your call from your patient page.");
+      setError("This email already has a login. Please log in, then book your call from your dashboard.");
       return;
     }
     notifyClinic("New discovery call booked", { name: fields.full_name, email, phone: fields.phone, country: fields.country, time: when(slot.starts_at, false) });
@@ -84,7 +84,7 @@ export function BookDiscoveryPage() {
             {done.needsEmailConfirm ? (
               <p className="text-sm text-foreground">We've emailed you a link to confirm your email address. Open it to activate your patient login.</p>
             ) : (
-              <a href="#/patient" className={btnPrimary + " inline-block"}>Go to my patient page</a>
+              <a href="#/patient" className={btnPrimary + " inline-block"}>Go to my dashboard</a>
             )}
           </div>
         </div>
