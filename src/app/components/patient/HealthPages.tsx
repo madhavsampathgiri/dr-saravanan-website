@@ -8,19 +8,20 @@ import { istDay } from "../../../lib/time";
 import type { Questionnaire, Report } from "../../../lib/types";
 import { notifyClinic } from "../public/BookDiscovery";
 import { LockedUntilConfirmed } from "./PatientPages";
+import { t } from "../../../lib/i18n";
 import { Card, Empty, ErrorNote, Page, PageTitle, Spinner, SuccessNote, btnOutline, btnPrimary, btnSmall, inputCls, must, useLoad } from "../portal/ui";
 
 type Answers = Questionnaire["answers"];
 
 // Google Form-style question cards: one card per question, underlined inputs.
-const lineInput = "w-full bg-transparent border-0 border-b border-border px-0 py-2 text-sm focus:outline-none focus:border-primary focus:border-b-2 transition-colors";
-const choice = "flex items-center gap-3 py-1.5 text-sm cursor-pointer";
+const lineInput = "w-full bg-transparent border-0 border-b border-border px-0 py-2.5 text-base focus:outline-none focus:border-primary focus:border-b-2 transition-colors";
+const choice = "flex items-center gap-3 py-2 px-2 -mx-2 rounded-lg text-base cursor-pointer hover:bg-secondary/40";
 
 function QuestionCard({ q, children }: { q: Question; children: ReactNode }) {
   return (
     <div className="bg-card border border-border rounded-xl p-5 sm:p-6 focus-within:border-l-4 focus-within:border-l-primary transition-[border]">
-      <div className="text-[0.95rem] text-foreground mb-1">{q.label}{q.required && <span className="text-destructive"> *</span>}</div>
-      {q.hint && <p className="text-xs text-muted-foreground mb-2">{q.hint}</p>}
+      <div className="text-[1.05rem] text-foreground mb-1">{t(q.label)}{q.required && <span className="text-destructive"> *</span>}</div>
+      {q.hint && <p className="text-sm text-muted-foreground mb-2">{t(q.hint)}</p>}
       <div className="mt-2">{children}</div>
     </div>
   );
@@ -29,8 +30,8 @@ function QuestionCard({ q, children }: { q: Question; children: ReactNode }) {
 function OtherInput({ q, answers, enabled }: { q: Question; answers: Answers; enabled: boolean }) {
   const prev = answers[`${q.id}_other`];
   return (
-    <input name={`${q.id}_other`} aria-label={`${q.label}: other`} defaultValue={typeof prev === "string" ? prev : ""} maxLength={300}
-      required={enabled} className={`${lineInput} ml-1 flex-1 min-w-0`} placeholder="Please specify" />
+    <input name={`${q.id}_other`} aria-label={`${t(q.label)}: ${t("Other")}`} defaultValue={typeof prev === "string" ? prev : ""} maxLength={300}
+      required={enabled} className={`${lineInput} ml-1 flex-1 min-w-0`} placeholder={t("Please specify")} />
   );
 }
 
@@ -42,12 +43,12 @@ function Field({ q, answers, fallback }: { q: Question; answers: Answers; fallba
 
   switch (q.type) {
     case "textarea":
-      return <QuestionCard q={q}><textarea id={id} aria-label={q.label} name={q.id} defaultValue={str} rows={2} maxLength={4000} required={q.required} className={`${lineInput} resize-y`} placeholder="Your answer" /></QuestionCard>;
+      return <QuestionCard q={q}><textarea id={id} aria-label={t(q.label)} name={q.id} defaultValue={str} rows={2} maxLength={4000} required={q.required} className={`${lineInput} resize-y`} placeholder={t("Your answer")} /></QuestionCard>;
     case "text":
     case "number":
-      return <QuestionCard q={q}><input id={id} aria-label={q.label} name={q.id} type={q.type} defaultValue={str} maxLength={500} step="any" min={q.type === "number" ? 0 : undefined} required={q.required} className={`${lineInput} sm:max-w-sm`} placeholder="Your answer" /></QuestionCard>;
+      return <QuestionCard q={q}><input id={id} aria-label={t(q.label)} name={q.id} type={q.type} defaultValue={str} maxLength={500} step="any" min={q.type === "number" ? 0 : undefined} required={q.required} className={`${lineInput} sm:max-w-sm`} placeholder={t("Your answer")} /></QuestionCard>;
     case "select":
-      return <QuestionCard q={q}><select id={id} aria-label={q.label} name={q.id} defaultValue={str} required={q.required} className={`${inputCls} sm:max-w-xs`}><option value="">Choose</option>{q.options.map(o => <option key={o}>{o}</option>)}</select></QuestionCard>;
+      return <QuestionCard q={q}><select id={id} aria-label={t(q.label)} name={q.id} defaultValue={str} required={q.required} className={`${inputCls} sm:max-w-xs`}><option value="">{t("Choose")}</option>{q.options.map(o => <option key={o} value={o}>{t(o)}</option>)}</select></QuestionCard>;
     case "radio":
     case "checkboxes": {
       const multi = q.type === "checkboxes";
@@ -55,12 +56,13 @@ function Field({ q, answers, fallback }: { q: Question; answers: Answers; fallba
       const toggle = (o: string, on: boolean) => setPicked(p => multi ? (on ? [...p, o] : p.filter(x => x !== o)) : [o]);
       return (
         <QuestionCard q={q}>
-          <fieldset aria-label={q.label} className="space-y-0.5">
+          <fieldset aria-label={t(q.label)} className="space-y-0.5">
             {options.map(o => (
               <label key={o} className={choice}>
                 <input type={multi ? "checkbox" : "radio"} name={q.id} value={o} defaultChecked={picked.includes(o)}
-                  required={!multi && q.required} onChange={e => toggle(o, e.currentTarget.checked)} className="w-4 h-4 accent-primary shrink-0" />
-                <span>{o === OTHER ? "Other:" : o}</span>
+                  required={!multi && q.required} onChange={e => toggle(o, e.currentTarget.checked)} className="w-5 h-5 accent-primary shrink-0" />
+                {/* The saved value is always the English option; only the words on screen change. */}
+                <span>{o === OTHER ? t("Other:") : t(o)}</span>
                 {o === OTHER && <OtherInput q={q} answers={answers} enabled={picked.includes(OTHER)} />}
               </label>
             ))}
@@ -130,37 +132,40 @@ export function HealthQuestionnairePage() {
           <div className="bg-card border border-border rounded-xl overflow-hidden">
             <div className="h-2.5 bg-primary" />
             <div className="p-5 sm:p-6">
-              <h1 className="text-foreground mb-2" style={{ fontFamily: "var(--font-display)", fontWeight: 500, fontSize: "1.8rem" }}>Health Questionnaire</h1>
-              <p className="text-sm text-muted-foreground">To opt for online / tele-consultation with Dr R Saravanan. Dr. Saravanan reads this before your consultation, and you can come back and update it at any time.</p>
-              <div className="border-t border-border mt-4 pt-3 text-xs text-muted-foreground flex flex-wrap justify-between gap-2">
+              <h1 className="text-foreground mb-2" style={{ fontFamily: "var(--font-display)", fontWeight: 500, fontSize: "1.8rem" }}>{t("Health Questionnaire")}</h1>
+              <p className="text-base text-muted-foreground">{t("To opt for online / tele-consultation with Dr R Saravanan. Dr. Saravanan reads this before your consultation, and you can come back and update it at any time.")}</p>
+              <p className="text-base text-muted-foreground mt-2">{t("You don't have to finish in one go: press \"Save draft\" at the bottom and come back later.")}</p>
+              <div className="border-t border-border mt-4 pt-3 text-sm text-muted-foreground flex flex-wrap justify-between gap-2">
                 <span>{profile.email}</span>
-                <span className="text-destructive">* Indicates required question</span>
+                <span className="text-destructive">{t("* Indicates required question")}</span>
               </div>
             </div>
           </div>
-          {data?.submitted_at && <SuccessNote>Sent to Dr. Saravanan on {istDay(data.submitted_at)}. Changes you send now update it.</SuccessNote>}
-          {questionnaire.map(s => (
+          {data?.submitted_at && <SuccessNote>{t("Sent to Dr. Saravanan on {date}. Changes you send now update it.", { date: istDay(data.submitted_at) })}</SuccessNote>}
+          {questionnaire.map((s, i) => (
             <section key={s.title} className="space-y-3">
               <div className="bg-primary text-primary-foreground rounded-xl px-5 py-3 mt-6">
-                <h2 className="text-sm" style={{ fontWeight: 600 }}>{s.title}</h2>
-                {s.description && <p className="text-xs opacity-80 mt-0.5">{s.description}</p>}
+                <div className="text-sm opacity-80">{t("Part {n} of {total}", { n: i + 1, total: questionnaire.length })}</div>
+                <h2 className="text-lg" style={{ fontWeight: 600 }}>{t(s.title)}</h2>
+                {s.description && <p className="text-sm opacity-85 mt-0.5">{t(s.description)}</p>}
               </div>
               {s.questions.map(q => <Field key={q.id} q={q} answers={answers} fallback={prefill(q)} />)}
             </section>
           ))}
           <div className="bg-card border border-border rounded-xl p-5 sm:p-6 mt-6">
-            <div className="text-[0.95rem] text-foreground mb-3">{consentText}<span className="text-destructive"> *</span></div>
+            <div className="text-[1.05rem] text-foreground mb-3">{t(consentText)}<span className="text-destructive"> *</span></div>
             <label className={choice}>
-              <input type="checkbox" required defaultChecked={Boolean(data?.consent_at)} className="w-4 h-4 accent-primary" />
-              <span>Yes, I agree</span>
+              <input type="checkbox" required defaultChecked={Boolean(data?.consent_at)} className="w-5 h-5 accent-primary" />
+              <span>{t("Yes, I agree")}</span>
             </label>
           </div>
           <ErrorNote error={saveError} />
-          {saved === "draft" && <SuccessNote>Draft saved. Remember to send it when you're ready.</SuccessNote>}
-          {saved === "submitted" && <SuccessNote>Thank you. Your questionnaire has been sent to Dr. Saravanan.</SuccessNote>}
-          <div className="flex flex-wrap items-center gap-2 pb-6">
-            <button disabled={busy} className={btnPrimary}>{busy ? "Sending…" : data?.submitted_at ? "Send update" : "Submit"}</button>
-            <button type="button" disabled={busy} onClick={() => save(false)} className={btnOutline}>Save draft</button>
+          {saved === "draft" && <SuccessNote>{t("Draft saved. Remember to send it when you're ready.")}</SuccessNote>}
+          {saved === "submitted" && <SuccessNote>{t("Thank you. Your questionnaire has been sent to Dr. Saravanan.")}</SuccessNote>}
+          {/* Buttons stay at the bottom of the screen while scrolling, so they are always easy to find. */}
+          <div className="sticky bottom-0 z-10 -mx-1 px-1 py-3 bg-background/95 backdrop-blur border-t border-border flex flex-wrap items-center gap-2">
+            <button disabled={busy} className={`${btnPrimary} flex-1 sm:flex-none`}>{busy ? t("Sending…") : data?.submitted_at ? t("Send update") : t("Submit")}</button>
+            <button type="button" disabled={busy} onClick={() => save(false)} className={`${btnOutline} flex-1 sm:flex-none`}>{t("Save draft")}</button>
           </div>
         </form>
       )}
@@ -174,7 +179,7 @@ const ACCEPT = ["application/pdf", "image/jpeg", "image/png"];
 export async function openReport(path: string) {
   const win = window.open("", "_blank");
   const { data, error } = await db().storage.from("reports").createSignedUrl(path, 120);
-  if (error || !data) { win?.close(); alert("Couldn't open the file. Please try again."); return; }
+  if (error || !data) { win?.close(); alert(t("Couldn't open the file. Please try again.")); return; }
   if (win) win.location.href = data.signedUrl; else window.location.href = data.signedUrl;
 }
 
@@ -197,8 +202,8 @@ export function ReportsPage() {
     setBusy(true); setUpError(null); setUploaded(0);
     let ok = 0;
     for (const file of Array.from(files)) {
-      if (!ACCEPT.includes(file.type)) { setUpError(`${file.name}: only PDF, JPG and PNG files can be uploaded.`); continue; }
-      if (file.size > MAX_MB * 1024 * 1024) { setUpError(`${file.name} is larger than ${MAX_MB} MB.`); continue; }
+      if (!ACCEPT.includes(file.type)) { setUpError(`${file.name}: ${t("only PDF, JPG and PNG files can be uploaded.")}`); continue; }
+      if (file.size > MAX_MB * 1024 * 1024) { setUpError(t("{file} is larger than {n} MB.", { file: file.name, n: MAX_MB })); continue; }
       const safe = file.name.replace(/[^\w.\- ]+/g, "_").slice(-100);
       const path = `${profile!.id}/${crypto.randomUUID()}-${safe}`;
       const up = await db().storage.from("reports").upload(path, file, { contentType: file.type, upsert: false });
@@ -213,34 +218,34 @@ export function ReportsPage() {
   }
 
   async function remove(r: Report) {
-    if (!window.confirm(`Delete ${r.file_name}?`)) return;
+    if (!window.confirm(t("Delete {file}?", { file: r.file_name }))) return;
     const del = await db().from("reports").delete().eq("id", r.id).select();
-    if (del.error || !del.data?.length) { alert("This report has already been reviewed and can't be deleted."); return; }
+    if (del.error || !del.data?.length) { alert(t("This report has already been reviewed and can't be deleted.")); return; }
     await db().storage.from("reports").remove([r.storage_path]);
     reload();
   }
 
   return (
     <Page>
-      <PageTitle eyebrow="Your health" title="Medical reports" sub="Share recent test results, scans or prescriptions so they can be read before your consultation." />
+      <PageTitle eyebrow={t("Your health")} title={t("Medical reports")} sub={t("Share recent test results, scans or prescriptions so they can be read before your consultation.")} />
       <Card className="mb-6">
         <label className={`flex flex-col items-center justify-center gap-2 border-2 border-dashed border-border rounded-xl p-8 text-center cursor-pointer hover:border-primary ${busy ? "opacity-60 pointer-events-none" : ""}`}>
           <Upload className="w-8 h-8 text-primary" aria-hidden />
-          <span className="text-sm text-foreground">{busy ? "Uploading…" : "Choose files to upload"}</span>
-          <span className="text-xs text-muted-foreground">PDF, JPG or PNG, up to {MAX_MB} MB each</span>
+          <span className={`${btnPrimary} pointer-events-none`}>{busy ? t("Uploading…") : t("Choose files to upload")}</span>
+          <span className="text-sm text-muted-foreground">{t("PDF, JPG or PNG, up to {n} MB each. A clear photo from your phone is fine.", { n: MAX_MB })}</span>
           <input ref={inputRef} type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="sr-only" onChange={e => upload(e.target.files)} />
         </label>
-        <div className="mt-3"><ErrorNote error={upError} />{uploaded > 0 && <SuccessNote>{uploaded} {uploaded === 1 ? "file" : "files"} uploaded.</SuccessNote>}</div>
+        <div className="mt-3"><ErrorNote error={upError} />{uploaded > 0 && <SuccessNote>{t(uploaded === 1 ? "{n} file uploaded." : "{n} files uploaded.", { n: uploaded })}</SuccessNote>}</div>
       </Card>
-      {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : !data?.length ? <Empty>No reports uploaded yet.</Empty> : (
+      {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : !data?.length ? <Empty>{t("No reports uploaded yet.")}</Empty> : (
         <div className="surface rounded-2xl divide-y divide-border">
           {data.map(r => (
-            <div key={r.id} className="p-4 flex flex-wrap items-center gap-3 text-sm">
+            <div key={r.id} className="p-4 flex flex-wrap items-center gap-3 text-base">
               <FileText className="w-4 h-4 text-primary" aria-hidden />
-              <div className="flex-1 min-w-0"><div className="truncate">{r.file_name}</div><div className="text-xs text-muted-foreground">Uploaded {istDay(r.uploaded_at)}</div></div>
-              {r.reviewed_at && <span className="text-xs bg-secondary text-primary px-2 py-0.5 rounded-full inline-flex items-center gap-1"><CheckCircle className="w-3 h-3" aria-hidden />Reviewed</span>}
-              <button onClick={() => openReport(r.storage_path)} className={btnSmall}><Eye className="w-3 h-3" aria-hidden />View</button>
-              {!r.reviewed_at && <button onClick={() => remove(r)} className={btnSmall} aria-label={`Delete ${r.file_name}`}><Trash2 className="w-3 h-3" aria-hidden /></button>}
+              <div className="flex-1 min-w-0"><div className="truncate">{r.file_name}</div><div className="text-sm text-muted-foreground">{t("Uploaded {date}", { date: istDay(r.uploaded_at) })}</div></div>
+              {r.reviewed_at && <span className="text-xs bg-secondary text-primary px-2.5 py-1 rounded-full inline-flex items-center gap-1"><CheckCircle className="w-3 h-3" aria-hidden />{t("Reviewed")}</span>}
+              <button onClick={() => openReport(r.storage_path)} className={btnSmall}><Eye className="w-3 h-3" aria-hidden />{t("View")}</button>
+              {!r.reviewed_at && <button onClick={() => remove(r)} className={btnSmall}><Trash2 className="w-3 h-3" aria-hidden />{t("Delete")}</button>}
             </div>
           ))}
         </div>

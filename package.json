@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:tamil": "esbuild scripts/tamil-keys.ts --bundle --platform=node --log-level=warning --outfile=node_modules/.cache/tamil-keys.cjs && node node_modules/.cache/tamil-keys.cjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.121.0",

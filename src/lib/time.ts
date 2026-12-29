@@ -2,27 +2,33 @@
  * Times are stored in UTC and shown in India time (IST, UTC+05:30, no
  * daylight saving). Visitors elsewhere also see their own local time.
  */
+import { dateLocale, t as tr } from "./i18n";
+
 export const CLINIC_TZ = "Asia/Kolkata";
 const IST_OFFSET = "+05:30";
 const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const viewerIsInIndia = localTz === CLINIC_TZ || localTz === "Asia/Calcutta";
 
-const fmt = (opts: Intl.DateTimeFormatOptions, tz = CLINIC_TZ) =>
-  new Intl.DateTimeFormat("en-IN", { timeZone: tz, ...opts });
+const cache = new Map<string, Intl.DateTimeFormat>();
+/** Formatter in the language on screen (Tamil month and day names when Tamil is chosen). */
+const fmt = (opts: Intl.DateTimeFormatOptions, tz = CLINIC_TZ) => {
+  const loc = dateLocale();
+  const key = loc + tz + JSON.stringify(opts);
+  let f = cache.get(key);
+  if (!f) { f = new Intl.DateTimeFormat(loc, { timeZone: tz, ...opts }); cache.set(key, f); }
+  return f;
+};
 
-const dayFmt = fmt({ weekday: "short", day: "numeric", month: "short" });
-const longDayFmt = fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" });
-const timeFmt = fmt({ hour: "2-digit", minute: "2-digit", hour12: false });
-const localFmt = fmt({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" }, localTz);
-const isoDayFmt = fmt({ year: "numeric", month: "2-digit", day: "2-digit" }); // en-IN gives dd/mm/yyyy
+const isoDayFmt = new Intl.DateTimeFormat("en-IN", { timeZone: CLINIC_TZ, year: "numeric", month: "2-digit", day: "2-digit" }); // dd/mm/yyyy
 
-export const istDay = (t: string | Date) => dayFmt.format(new Date(t));
-export const istLongDay = (t: string | Date) => longDayFmt.format(new Date(t));
-export const istTime = (t: string | Date) => timeFmt.format(new Date(t));
+export const istDay = (t: string | Date) => fmt({ weekday: "short", day: "numeric", month: "short" }).format(new Date(t));
+export const istLongDay = (t: string | Date) => fmt({ weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(t));
+export const istTime = (t: string | Date) => fmt({ hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(t));
+const localTime = (t: string | Date) => fmt({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZoneName: "short" }, localTz).format(new Date(t));
 /** "Wed, 13 Jan, 10:00 IST" plus the viewer's own time when they are outside India. */
 export function when(t: string | Date, withLocal = true): string {
   const base = `${istDay(t)}, ${istTime(t)} IST`;
-  return withLocal && !viewerIsInIndia ? `${base} (${localFmt.format(new Date(t))} your time)` : base;
+  return withLocal && !viewerIsInIndia ? `${base} (${tr("{time} your time", { time: localTime(t) })})` : base;
 }
 
 /** The IST calendar date of a moment, as "yyyy-mm-dd". */
