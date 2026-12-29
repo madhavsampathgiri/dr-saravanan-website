@@ -10,7 +10,7 @@
 export const site = {
   /** Shown in the header, browser tab and search results. */
   name: "Dr. Saravanan",
-  tagline: "Online consultations by appointment",
+  tagline: "Holistic Health & Wellness Portal",
 
   /** e.g. "https://drsaravanan.in" — used for search/sharing tags. */
   url: null as string | null,
@@ -19,43 +19,70 @@ export const site = {
   allowSearchEngines: false,
 };
 
+/** Opening words on the Home page (from Dr. Saravanan's content, Dec 2026). */
+export const welcome = {
+  heading: "Welcome to Dr. Saravanan's Holistic Health & Wellness Portal",
+  text: "Experience a personalized path to lasting vitality. Dr. Saravanan's practice brings together holistic, individualistic and integrative care to support overall health, resilience, and long-term well-being.",
+};
+
 export const doctor = {
   name: "Dr. Saravanan",
+  /** Full name used as the About page heading. */
+  fullName: "Dr. R. Saravanan",
   /** e.g. "MBBS, MD (General Medicine)" */
-  qualificationsLine: null as string | null,
+  qualificationsLine: "BHMS · PG Diploma in Health Science (Applied Nutrition)" as string | null,
   /** e.g. "Reg. No. 12345, Tamil Nadu Medical Council" */
   registration: null as string | null,
   /** Put the photo file in the /public folder and give its name, e.g. "doctor.jpg". */
-  photo: null as string | null,
+  photo: "/dr-saravanan.jpg" as string | null,
   /** Introduction paragraphs, in the doctor's own words. */
-  intro: [] as string[],
+  intro: [
+    "Dr. Saravanan is a holistic physician with 17 years of clinical experience, seamlessly blending integrative, functional, holistic, and culinary nutrition alongside Homeopathy. By tailoring therapeutic nutrition plans to each person's biology, lifestyle, and goals, he helps clients address root contributors to chronic health challenges and move from illness to vibrant, enduring wellness.",
+  ] as string[],
+  /** Closing paragraph on the About page. */
+  vision: "Beyond his formal qualifications, Dr. Saravanan has learned several holistic health and healing modalities from various masters. His vision is to create a dedicated holistic wellness centre where time-tested holistic approaches are brought together under one roof." as string | null,
   /** e.g. { degree: "MBBS", institution: "Madras Medical College", year: "2005" } */
-  education: [] as { degree: string; institution: string; year?: string }[],
+  education: [
+    { degree: "BHMS (Bachelor of Homoeopathic Medicine and Surgery)", institution: "The Tamil Nadu Dr. M.G.R. Medical University", note: "Foundational training in homoeopathic medicine" },
+    { degree: "PG Diploma in Health Science (Applied Nutrition)", institution: "Annamalai University" },
+  ] as { degree: string; institution: string; year?: string; note?: string }[],
+  /** Additional credentials & training. */
+  training: [
+    { degree: "Fellowship in Clinical Nutrition", institution: "Medvarsity" },
+    { degree: "Advanced Certificate in Lifestyle Medicine", institution: "Medvarsity" },
+    { degree: "Certificate in Plant-based Nutrition", institution: "The University of Winchester, UK" },
+    { degree: "Practical Training in Whole Food Plant-Based Nutrition", institution: "SHARAN" },
+  ] as { degree: string; institution: string; year?: string; note?: string }[],
   memberships: [] as string[],
 };
 
 export const consultation = {
   durationMinutes: 30,
   mode: "online",
-  /** Short intro sentence shown on Home. */
+  /** Short line shown on Home under the welcome text. */
   summary:
-    "Individual medical consultations that start from your history, your reports and your daily routine. Consultations are 30 minutes and take place online.",
+    "One-on-one holistic health consultations, 30 minutes, held online.",
+  title: "One-on-One Holistic Health Consultations",
+  intro:
+    "Dr. Saravanan offers individualized consultations focused on lifestyle-related illnesses and chronic health conditions, including:",
   approach: [
     { title: "History first", text: "Each consultation begins with your health questionnaire, past history and current medication." },
     { title: "Reports reviewed in advance", text: "Reports you share before the appointment are read beforehand." },
     { title: "Clear next steps", text: "You leave with a written summary of the advice given and any tests suggested." },
   ],
-  /** DRAFT list carried over from the first mockup: confirm with the doctor. */
   areas: [
-    { name: "Type 2 diabetes", text: null as string | null },
-    { name: "Blood pressure", text: null },
-    { name: "Weight management", text: null },
-    { name: "PCOS / PCOD", text: null },
-    { name: "Thyroid conditions", text: null },
-    { name: "Digestive health", text: null },
-    { name: "Lifestyle-related conditions", text: null },
+    { name: "Obesity & Metabolic Disorders", text: null as string | null },
+    { name: "Diabetes & Insulin Resistance", text: null },
+    { name: "Cholesterol Imbalance & High Blood Pressure", text: null },
+    { name: "Digestive Disorders", text: null },
+    { name: "Thyroid Imbalance", text: null },
+    { name: "Autoimmune Disorders", text: null },
   ],
 };
+
+/** Shown on Home, Consultations and the enquiry/booking pages. */
+export const disclaimer =
+  "This wellness portal and its consultations are designed to support and complement your holistic health journey through individualized nutrition and lifestyle guidance. They are not intended to replace personal medical evaluation, diagnosis, or ongoing treatment with your primary care physician or specialist.";
 
 export const fees = {
   domestic: { consultation: 1500, platform: 500 }, // INR, total ₹2,000

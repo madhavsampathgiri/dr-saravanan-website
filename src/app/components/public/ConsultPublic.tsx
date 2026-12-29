@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type FormEvent } from "react";
 import { Clock, FileText, Mail, ClipboardList, CalendarCheck, Video, CheckCircle, Info, GraduationCap, ShieldCheck, AlertCircle, PhoneCall, UserCheck } from "lucide-react";
-import { site, doctor, consultation, fees, enquiry, discoveryCall } from "../../../content";
+import { site, doctor, consultation, fees, enquiry, discoveryCall, welcome, disclaimer } from "../../../content";
 import { portalReady } from "../../../lib/supabase";
 
 type Nav = (p: string) => void;
@@ -39,6 +39,29 @@ function Section({ children, muted = false }: { children: ReactNode; muted?: boo
 
 function H2({ children }: { children: ReactNode }) {
   return <h2 className="text-foreground mb-7 tracking-tight" style={{ ...display, fontSize: "clamp(1.6rem, 3vw, 2rem)", lineHeight: 1.2 }}>{children}</h2>;
+}
+
+function DisclaimerNote({ className = "" }: { className?: string }) {
+  return (
+    <aside className={`flex gap-3 rounded-2xl border border-border bg-card p-5 text-sm text-muted-foreground leading-relaxed ${className}`} aria-label="Disclaimer">
+      <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden />
+      <p><span className="text-foreground" style={{ fontWeight: 600 }}>Gentle disclaimer: </span>{disclaimer}</p>
+    </aside>
+  );
+}
+
+type Credential = { degree: string; institution: string; year?: string; note?: string };
+function CredentialList({ items }: { items: Credential[] }) {
+  return (
+    <ul className="border border-border rounded-xl divide-y divide-border bg-card">
+      {items.map(e => (
+        <li key={e.degree} className="px-4 py-3 text-sm">
+          <div className="text-foreground">{e.degree}</div>
+          <div className="text-muted-foreground text-xs mt-0.5">{e.institution}{e.year ? `, ${e.year}` : ""}{e.note ? <> · <em>{e.note}</em></> : null}</div>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Photo({ className = "" }: { className?: string }) {
@@ -101,10 +124,10 @@ export function HomePage({ onNavigate }: { onNavigate: Nav }) {
       <section className="pt-16 pb-16 sm:pt-24 sm:pb-20 border-b border-border">
         <div className={`max-w-6xl mx-auto px-4 sm:px-6 grid gap-12 items-center ${doctor.photo ? "md:grid-cols-[1fr_280px]" : ""}`}>
           <div>
-            <div className="eyebrow mb-4">{site.tagline}</div>
-            <h1 className="text-foreground mb-3 tracking-tight" style={{ ...display, fontSize: "clamp(2.2rem, 5vw, 3.3rem)", lineHeight: 1.1 }}>{doctor.name}</h1>
-            {doctor.qualificationsLine && <p className="text-muted-foreground mb-2">{doctor.qualificationsLine}</p>}
-            <p className="text-muted-foreground mb-8 max-w-xl leading-relaxed">{consultation.summary}</p>
+            <div className="eyebrow mb-4">{doctor.fullName}{doctor.qualificationsLine ? ` · ${doctor.qualificationsLine}` : ""}</div>
+            <h1 className="text-foreground mb-5 tracking-tight" style={{ ...display, fontSize: "clamp(2rem, 4.2vw, 2.9rem)", lineHeight: 1.15 }}>{welcome.heading}</h1>
+            <p className="text-muted-foreground mb-3 max-w-xl leading-relaxed text-[1.05rem]">{welcome.text}</p>
+            <p className="text-muted-foreground mb-8 max-w-xl text-sm">{consultation.summary}</p>
             <div className="flex flex-wrap gap-3">
               <MainCta onNavigate={onNavigate} />
               <button onClick={() => onNavigate("about")} className="bg-card border border-border px-5 py-2.5 rounded-lg text-sm hover:border-primary/30 hover:bg-muted">About {doctor.name}</button>
@@ -150,6 +173,7 @@ export function HomePage({ onNavigate }: { onNavigate: Nav }) {
             <FeeCards />
           </div>
         </div>
+        <DisclaimerNote className="mt-12" />
       </Section>
     </div>
   );
@@ -161,7 +185,7 @@ export function AboutPage({ onNavigate }: { onNavigate: Nav }) {
       <div className={`grid gap-10 ${doctor.photo ? "md:grid-cols-[220px_1fr]" : ""}`}>
         <Photo className="max-w-[260px]" />
         <div>
-          <h1 className="text-foreground mb-2" style={{ ...display, fontSize: "2rem" }}>About {doctor.name}</h1>
+          <h1 className="text-foreground mb-2" style={{ ...display, fontSize: "2rem" }}>About {doctor.fullName}</h1>
           {doctor.qualificationsLine && <p className="text-muted-foreground">{doctor.qualificationsLine}</p>}
           {doctor.registration && <p className="text-muted-foreground text-sm mt-1">{doctor.registration}</p>}
 
@@ -177,17 +201,19 @@ export function AboutPage({ onNavigate }: { onNavigate: Nav }) {
 
           {doctor.education.length > 0 && (
             <>
-              <h2 className="text-foreground mt-8 mb-3 text-sm flex items-center gap-2" style={{ fontWeight: 600 }}><GraduationCap className="w-4 h-4 text-primary" aria-hidden />Education & qualifications</h2>
-              <ul className="border border-border rounded-xl divide-y divide-border">
-                {doctor.education.map(e => (
-                  <li key={e.degree} className="px-4 py-3 text-sm flex flex-wrap justify-between gap-2">
-                    <span className="text-foreground">{e.degree}</span>
-                    <span className="text-muted-foreground">{e.institution}{e.year ? `, ${e.year}` : ""}</span>
-                  </li>
-                ))}
-              </ul>
+              <h2 className="text-foreground mt-8 mb-3 text-sm flex items-center gap-2" style={{ fontWeight: 600 }}><GraduationCap className="w-4 h-4 text-primary" aria-hidden />Formal education</h2>
+              <CredentialList items={doctor.education} />
             </>
           )}
+
+          {doctor.training.length > 0 && (
+            <>
+              <h2 className="text-foreground mt-8 mb-3 text-sm flex items-center gap-2" style={{ fontWeight: 600 }}><ShieldCheck className="w-4 h-4 text-primary" aria-hidden />Additional credentials & training</h2>
+              <CredentialList items={doctor.training} />
+            </>
+          )}
+
+          {doctor.vision && <p className="text-sm text-muted-foreground leading-relaxed mt-8">{doctor.vision}</p>}
 
           {doctor.memberships.length > 0 && (
             <>
@@ -212,23 +238,24 @@ export function AboutPage({ onNavigate }: { onNavigate: Nav }) {
 export function ConsultationsPage({ onNavigate }: { onNavigate: Nav }) {
   return (
     <Section>
-      <h1 className="text-foreground mb-8" style={{ ...display, fontSize: "2rem" }}>Consultations</h1>
+      <h1 className="text-foreground mb-4" style={{ ...display, fontSize: "2rem" }}>{consultation.title}</h1>
+      <p className="text-muted-foreground max-w-2xl leading-relaxed mb-6">{consultation.intro}</p>
+      <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-8">
+        {consultation.areas.map(a => (
+          <li key={a.name} className="surface rounded-2xl p-4">
+            <div className="text-sm text-foreground" style={{ fontWeight: 600 }}>{a.name}</div>
+            {a.text && <p className="text-xs text-muted-foreground mt-1">{a.text}</p>}
+          </li>
+        ))}
+      </ul>
+      <DisclaimerNote className="mb-14" />
+
       <H2>Approach</H2>
       <div className="grid md:grid-cols-3 gap-4 mb-12">
         {consultation.approach.map(a => (
           <div key={a.title} className="surface rounded-2xl p-4">
             <div className="text-sm text-foreground mb-1" style={{ fontWeight: 600 }}>{a.title}</div>
             <p className="text-xs text-muted-foreground leading-relaxed">{a.text}</p>
-          </div>
-        ))}
-      </div>
-
-      <H2>Areas of consultation</H2>
-      <div className="grid sm:grid-cols-2 gap-3 mb-12">
-        {consultation.areas.map(a => (
-          <div key={a.name} className="surface rounded-2xl p-4">
-            <div className="text-sm text-foreground" style={{ fontWeight: 600 }}>{a.name}</div>
-            {a.text && <p className="text-xs text-muted-foreground mt-1">{a.text}</p>}
           </div>
         ))}
       </div>
