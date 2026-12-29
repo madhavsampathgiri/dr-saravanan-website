@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { Calendar, Check, ChevronLeft, ChevronRight, Copy, Eye, FileText, Mail, Phone, PhoneCall, Video, X, Link as LinkIcon } from "lucide-react";
 import { db } from "../../../lib/supabase";
 import { useAuth } from "../../../lib/auth";
-import { questionnaire } from "../../../lib/questionnaire";
+import { questionnaire, answerText } from "../../../lib/questionnaire";
 import { addDays, istDate, istDay, istLongDay, istMoment, istTime, isPast, mondayOf, timeRange, when } from "../../../lib/time";
 import { kindLabel, type Booking, type BookingStatus, type PatientStatus, type Profile, type Questionnaire, type Report, type Slot, type SlotKind } from "../../../lib/types";
 import { consultation, discoveryCall, portal } from "../../../content";
@@ -281,14 +281,13 @@ export function DoctorPatientRecord({ id }: { id: string }) {
           <h2 className="text-sm mb-1" style={{ fontWeight: 600 }}>Health questionnaire</h2>
           {!q?.submitted_at ? <Empty>{q ? "Started but not sent yet." : "Not filled in yet."}</Empty> : (
             <>
-              <p className="text-xs text-muted-foreground mb-3">Sent {istDay(q.submitted_at)}{q.updated_at !== q.submitted_at && ` · last updated ${istDay(q.updated_at)}`}{q.consent_at && " · teleconsultation consent given"}</p>
+              <p className="text-xs text-muted-foreground mb-3">Sent {istDay(q.submitted_at)}{q.updated_at !== q.submitted_at && ` · last updated ${istDay(q.updated_at)}`}{q.consent_at && " · consent given"}</p>
               {questionnaire.map(s => (
                 <div key={s.title} className="mb-4">
                   <h3 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">{s.title}</h3>
                   <dl className="text-sm space-y-2">
                     {s.questions.map(qq => {
-                      const v = q.answers[qq.id];
-                      const text = Array.isArray(v) ? v.join(", ") : v;
+                      const text = answerText(qq, q.answers);
                       return (
                         <div key={qq.id}>
                           <dt className="text-muted-foreground text-xs">{qq.label}</dt>

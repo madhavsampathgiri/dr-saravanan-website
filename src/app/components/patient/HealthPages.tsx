@@ -1,8 +1,9 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { FileText, Trash2, Upload, Eye, CheckCircle } from "lucide-react";
 import { db } from "../../../lib/supabase";
 import { useAuth } from "../../../lib/auth";
-import { questionnaire, consentText, type Question } from "../../../lib/questionnaire";
+import { questionnaire, consentText, OTHER, googleFormCopy, copyToGoogleForm, type Question } from "../../../lib/questionnaire";
+import { portal } from "../../../content";
 import { istDay } from "../../../lib/time";
 import type { Questionnaire, Report } from "../../../lib/types";
 import { notifyClinic } from "../public/BookDiscovery";
@@ -11,42 +12,60 @@ import { Card, Empty, ErrorNote, Page, PageTitle, Spinner, SuccessNote, btnOutli
 
 type Answers = Questionnaire["answers"];
 
-function Field({ q, value }: { q: Question; value: Answers[string] | undefined }) {
+// Google Form-style question cards: one card per question, underlined inputs.
+const lineInput = "w-full bg-transparent border-0 border-b border-border px-0 py-2 text-sm focus:outline-none focus:border-primary focus:border-b-2 transition-colors";
+const choice = "flex items-center gap-3 py-1.5 text-sm cursor-pointer";
+
+function QuestionCard({ q, children }: { q: Question; children: ReactNode }) {
+  return (
+    <div className="bg-card border border-border rounded-xl p-5 sm:p-6 focus-within:border-l-4 focus-within:border-l-primary transition-[border]">
+      <div className="text-[0.95rem] text-foreground mb-1">{q.label}{q.required && <span className="text-destructive"> *</span>}</div>
+      {q.hint && <p className="text-xs text-muted-foreground mb-2">{q.hint}</p>}
+      <div className="mt-2">{children}</div>
+    </div>
+  );
+}
+
+function OtherInput({ q, answers, enabled }: { q: Question; answers: Answers; enabled: boolean }) {
+  const prev = answers[`${q.id}_other`];
+  return (
+    <input name={`${q.id}_other`} aria-label={`${q.label}: other`} defaultValue={typeof prev === "string" ? prev : ""} maxLength={300}
+      required={enabled} className={`${lineInput} ml-1 flex-1 min-w-0`} placeholder="Please specify" />
+  );
+}
+
+function Field({ q, answers, fallback }: { q: Question; answers: Answers; fallback?: string }) {
   const id = `q-${q.id}`;
-  const str = typeof value === "string" ? value : "";
-  const label = <label htmlFor={id} className="block text-sm mb-1.5">{q.label}{"required" in q && q.required && <span className="text-destructive"> *</span>}</label>;
+  const value = answers[q.id];
+  const str = typeof value === "string" && value ? value : (fallback ?? "");
+  const [picked, setPicked] = useState<string[]>(Array.isArray(value) ? value : typeof value === "string" && value ? [value] : []);
+
   switch (q.type) {
     case "textarea":
-      return <div>{label}<textarea id={id} name={q.id} defaultValue={str} rows={3} maxLength={4000} className={`${inputCls} resize-y`} />{q.hint && <p className="text-xs text-muted-foreground mt-1">{q.hint}</p>}</div>;
+      return <QuestionCard q={q}><textarea id={id} aria-label={q.label} name={q.id} defaultValue={str} rows={2} maxLength={4000} required={q.required} className={`${lineInput} resize-y`} placeholder="Your answer" /></QuestionCard>;
     case "text":
     case "number":
-      return <div>{label}<input id={id} name={q.id} type={q.type} defaultValue={str} maxLength={500} step="any" min={q.type === "number" ? 0 : undefined} className={inputCls} />{q.hint && <p className="text-xs text-muted-foreground mt-1">{q.hint}</p>}</div>;
+      return <QuestionCard q={q}><input id={id} aria-label={q.label} name={q.id} type={q.type} defaultValue={str} maxLength={500} step="any" min={q.type === "number" ? 0 : undefined} required={q.required} className={`${lineInput} sm:max-w-sm`} placeholder="Your answer" /></QuestionCard>;
     case "select":
-      return <div>{label}<select id={id} name={q.id} defaultValue={str} className={inputCls}><option value="">Choose…</option>{q.options.map(o => <option key={o}>{o}</option>)}</select></div>;
+      return <QuestionCard q={q}><select id={id} aria-label={q.label} name={q.id} defaultValue={str} required={q.required} className={`${inputCls} sm:max-w-xs`}><option value="">Choose</option>{q.options.map(o => <option key={o}>{o}</option>)}</select></QuestionCard>;
     case "radio":
-      return (
-        <fieldset><legend className="block text-sm mb-1.5">{q.label}</legend>
-          <div className="flex flex-wrap gap-2">
-            {q.options.map(o => (
-              <label key={o} className="flex items-center gap-2 border border-border rounded-lg px-3 py-1.5 text-sm cursor-pointer hover:bg-muted">
-                <input type="radio" name={q.id} value={o} defaultChecked={str === o} className="accent-primary" />{o}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-      );
     case "checkboxes": {
-      const arr = Array.isArray(value) ? value : [];
+      const multi = q.type === "checkboxes";
+      const options = q.other ? [...q.options, OTHER] : q.options;
+      const toggle = (o: string, on: boolean) => setPicked(p => multi ? (on ? [...p, o] : p.filter(x => x !== o)) : [o]);
       return (
-        <fieldset><legend className="block text-sm mb-1.5">{q.label}</legend>
-          <div className="grid sm:grid-cols-2 gap-2">
-            {q.options.map(o => (
-              <label key={o} className="flex items-center gap-2 border border-border rounded-lg px-3 py-1.5 text-sm cursor-pointer hover:bg-muted">
-                <input type="checkbox" name={q.id} value={o} defaultChecked={arr.includes(o)} className="accent-primary" />{o}
+        <QuestionCard q={q}>
+          <fieldset aria-label={q.label} className="space-y-0.5">
+            {options.map(o => (
+              <label key={o} className={choice}>
+                <input type={multi ? "checkbox" : "radio"} name={q.id} value={o} defaultChecked={picked.includes(o)}
+                  required={!multi && q.required} onChange={e => toggle(o, e.currentTarget.checked)} className="w-4 h-4 accent-primary shrink-0" />
+                <span>{o === OTHER ? "Other:" : o}</span>
+                {o === OTHER && <OtherInput q={q} answers={answers} enabled={picked.includes(OTHER)} />}
               </label>
             ))}
-          </div>
-        </fieldset>
+          </fieldset>
+        </QuestionCard>
       );
     }
   }
@@ -72,6 +91,10 @@ export function HealthQuestionnairePage() {
     for (const s of questionnaire) for (const q of s.questions) {
       if (q.type === "checkboxes") out[q.id] = f.getAll(q.id).map(String);
       else out[q.id] = String(f.get(q.id) ?? "").trim();
+      if ("other" in q && q.other) {
+        const picked = f.getAll(q.id).map(String);
+        out[`${q.id}_other`] = picked.includes(OTHER) ? String(f.get(`${q.id}_other`) ?? "").trim() : "";
+      }
     }
     return out;
   }
@@ -91,35 +114,52 @@ export function HealthQuestionnairePage() {
     if (error) { setSaveError(error); return; }
     setData(res as Questionnaire);
     setSaved(submit ? "submitted" : "draft");
+    if (submit && googleFormCopy.enabled && !portal.testMode) copyToGoogleForm(answers, profile!.email ?? "");
     if (submit && !data?.submitted_at) notifyClinic("Health questionnaire submitted", { name: profile!.full_name, email: profile!.email ?? "" });
   }
 
   function onSubmit(e: FormEvent) { e.preventDefault(); save(true); }
+  const answers: Answers = data?.answers ?? {};
+  const prefill = (q: Question) => ("prefill" in q && q.prefill ? String(profile[q.prefill] ?? "") : undefined);
 
   return (
     <Page>
-      <PageTitle eyebrow="Your health" title="Health questionnaire" sub="Dr. Saravanan reads this before your consultation. You can come back and update it at any time." />
       {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : (
-        <form ref={formRef} onSubmit={onSubmit} className="space-y-4" key={data?.updated_at ?? "new"}>
-          {data?.submitted_at && <SuccessNote>Sent to Dr. Saravanan on {istDay(data.submitted_at)}. Changes you save now update it.</SuccessNote>}
+        <form ref={formRef} onSubmit={onSubmit} className="space-y-3 max-w-2xl" key={data?.updated_at ?? "new"}>
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="h-2.5 bg-primary" />
+            <div className="p-5 sm:p-6">
+              <h1 className="text-foreground mb-2" style={{ fontFamily: "var(--font-display)", fontWeight: 500, fontSize: "1.8rem" }}>Health Questionnaire</h1>
+              <p className="text-sm text-muted-foreground">To opt for online / tele-consultation with Dr R Saravanan. Dr. Saravanan reads this before your consultation, and you can come back and update it at any time.</p>
+              <div className="border-t border-border mt-4 pt-3 text-xs text-muted-foreground flex flex-wrap justify-between gap-2">
+                <span>{profile.email}</span>
+                <span className="text-destructive">* Indicates required question</span>
+              </div>
+            </div>
+          </div>
+          {data?.submitted_at && <SuccessNote>Sent to Dr. Saravanan on {istDay(data.submitted_at)}. Changes you send now update it.</SuccessNote>}
           {questionnaire.map(s => (
-            <Card key={s.title}>
-              <h2 className="text-sm mb-4" style={{ fontWeight: 600 }}>{s.title}</h2>
-              <div className="space-y-4">{s.questions.map(q => <Field key={q.id} q={q} value={data?.answers?.[q.id]} />)}</div>
-            </Card>
+            <section key={s.title} className="space-y-3">
+              <div className="bg-primary text-primary-foreground rounded-xl px-5 py-3 mt-6">
+                <h2 className="text-sm" style={{ fontWeight: 600 }}>{s.title}</h2>
+                {s.description && <p className="text-xs opacity-80 mt-0.5">{s.description}</p>}
+              </div>
+              {s.questions.map(q => <Field key={q.id} q={q} answers={answers} fallback={prefill(q)} />)}
+            </section>
           ))}
-          <Card>
-            <label className="flex gap-2 text-sm">
-              <input type="checkbox" required defaultChecked={Boolean(data?.consent_at)} className="mt-1 accent-primary" />
-              <span>{consentText}</span>
+          <div className="bg-card border border-border rounded-xl p-5 sm:p-6 mt-6">
+            <div className="text-[0.95rem] text-foreground mb-3">{consentText}<span className="text-destructive"> *</span></div>
+            <label className={choice}>
+              <input type="checkbox" required defaultChecked={Boolean(data?.consent_at)} className="w-4 h-4 accent-primary" />
+              <span>Yes, I agree</span>
             </label>
-          </Card>
+          </div>
           <ErrorNote error={saveError} />
           {saved === "draft" && <SuccessNote>Draft saved. Remember to send it when you're ready.</SuccessNote>}
           {saved === "submitted" && <SuccessNote>Thank you. Your questionnaire has been sent to Dr. Saravanan.</SuccessNote>}
-          <div className="flex flex-wrap gap-2 pb-6">
+          <div className="flex flex-wrap items-center gap-2 pb-6">
+            <button disabled={busy} className={btnPrimary}>{busy ? "Sending…" : data?.submitted_at ? "Send update" : "Submit"}</button>
             <button type="button" disabled={busy} onClick={() => save(false)} className={btnOutline}>Save draft</button>
-            <button disabled={busy} className={btnPrimary}>{busy ? "Saving…" : data?.submitted_at ? "Save and update" : "Send to Dr. Saravanan"}</button>
           </div>
         </form>
       )}
