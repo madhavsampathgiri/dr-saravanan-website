@@ -38,6 +38,7 @@ export function codeTexts(): string[] {
     for (const m of s.matchAll(/\b(?:t|tr)\(\s*[^()]*?\?\s*"((?:[^"\\]|\\.)*)"\s*:\s*"((?:[^"\\]|\\.)*)"/g)) { found.add(JSON.parse(`"${m[1]}"`)); found.add(JSON.parse(`"${m[2]}"`)); }
     // Labels kept in lists and translated when shown.
     for (const m of s.matchAll(/\b(?:label|short): "([^"]+)"/g)) found.add(m[1]);
+    for (const m of s.matchAll(/\bshort: "([^"]+)"|\{ icon: \w+, label: "([^"]+)", route: "[^"]+", tab: true/g)) found.add(`${m[1] ?? m[2]} (short)`);
   }
   for (const x of ["Booked", "Completed", "Cancelled", "Missed", "Awaiting confirmation", "Confirmed", "Declined",
     "Card", "UPI", "Net banking", "Name", "Contact", "Country", "Joined", "Next appointment", "Status", "India", "Outside India"]) found.add(x);

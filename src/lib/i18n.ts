@@ -62,6 +62,9 @@ export function t(en: string, vars?: Record<string, string | number>): string {
   return s;
 }
 
+/** Shorter Tamil for tight spaces (phone tabs): uses the "<English> (short)" line when there is one. */
+export const tShort = (en: string) => (lang === "ta" && dict[`${en} (short)`]) || t(en);
+
 /** True when this English text has Tamil wording (used by the review page). */
 export const hasTamil = (en: string) => Boolean(dict[en]);
 

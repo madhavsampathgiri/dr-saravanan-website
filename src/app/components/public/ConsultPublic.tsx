@@ -2,7 +2,7 @@ import { useState, type ReactNode, type FormEvent } from "react";
 import { Clock, FileText, Mail, ClipboardList, CalendarCheck, Video, CheckCircle, Info, GraduationCap, ShieldCheck, AlertCircle, PhoneCall, UserCheck } from "lucide-react";
 import { site, doctor, consultation, fees, payments, enquiry, discoveryCall, welcome, disclaimer } from "../../../content";
 import { portalReady } from "../../../lib/supabase";
-import { t } from "../../../lib/i18n";
+import { t, getLang } from "../../../lib/i18n";
 
 type Nav = (p: string) => void;
 
@@ -159,7 +159,7 @@ export function HomePage({ onNavigate }: { onNavigate: Nav }) {
       <Section muted>
         <div className="eyebrow mb-2">{t("The process")}</div>
         <H2>{t("How consultations work")}</H2>
-        <ol className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 relative">
+        <ol className={`grid sm:grid-cols-2 gap-4 relative ${getLang() === "ta" ? "lg:grid-cols-3" : "lg:grid-cols-5"}`}>
           {(portalReady ? portalSteps() : enquirySteps()).map((s, i) => (
             <li key={i} className="surface lift rounded-2xl p-5 relative">
               <div className="flex items-center justify-between mb-4">
