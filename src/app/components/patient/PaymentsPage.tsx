@@ -9,7 +9,8 @@ import {
   setSubscriptionCancelled, simulateCard, simulateUpi, useLedger, type Currency, type Method, type Receipt,
 } from "../../../lib/payments";
 import { useMyBookings } from "./PatientPages";
-import { Card, Empty, Notice, Page, PageTitle, Spinner, btnOutline, btnPrimary, btnSmall, display, inputCls } from "../portal/ui";
+import { friendlyError } from "../../../lib/supabase";
+import { Card, Empty, ErrorNote, Notice, Page, PageTitle, Spinner, btnOutline, btnPrimary, btnSmall, display, inputCls } from "../portal/ui";
 
 interface Charge {
   title: string;
@@ -25,7 +26,8 @@ const methodLabel: Record<Method, string> = { card: "Card", upi: "UPI", netbanki
 export function PaymentsPage() {
   const { profile } = useAuth();
   const { data: bookings, loading } = useMyBookings();
-  const ledger = useLedger(profile?.id);
+  const { ledger, loading: ledgerLoading, error: ledgerError } = useLedger(profile?.id);
+  const [actionError, setActionError] = useState<unknown>(null);
   const [charge, setCharge] = useState<Charge | null>(null);
   if (!profile) return null;
 
@@ -57,7 +59,7 @@ export function PaymentsPage() {
       {payments.testMode && (
         <div className="mb-6">
           <Notice tone="warn">
-            <strong>Test checkout.</strong> No real money is taken and nothing you type is saved or sent anywhere. Prices are placeholders.
+            <strong>Test checkout.</strong> No real money is taken. Receipts are saved to your account, but card, UPI and bank details are never saved or sent anywhere. Prices are placeholders.
             Use the test card <span className="font-mono">{payments.testCards.success}</span> with any future expiry and any 3-digit CVC
             (or <span className="font-mono">{payments.testCards.declined}</span> to see a declined payment). Please don't enter a real card.
           </Notice>
@@ -111,7 +113,7 @@ export function PaymentsPage() {
                   : <span className="text-muted-foreground">Next payment {istDay(sub.renewsAt)}.</span>}
               </div>
               <button className={btnSmall} onClick={() => {
-                if (sub.cancelled || window.confirm(`Cancel your ${subPlan.name}? It stays active until ${istDay(sub.renewsAt)}.`)) setSubscriptionCancelled(profile.id, !sub.cancelled);
+                if (sub.cancelled || window.confirm(`Cancel your ${subPlan.name}? It stays active until ${istDay(sub.renewsAt)}.`)) setSubscriptionCancelled(!sub.cancelled).catch(setActionError);
               }}>{sub.cancelled ? "Resume plan" : "Cancel plan"}</button>
             </>
           ) : (
@@ -142,10 +144,11 @@ export function PaymentsPage() {
       <div className="flex items-center justify-between mb-3">
         <h2 className="text-sm" style={{ fontWeight: 600 }}>Payment history</h2>
         {payments.testMode && ledger.receipts.length > 0 && (
-          <button className="text-xs text-muted-foreground hover:text-foreground underline" onClick={() => { if (window.confirm("Clear your test payments and plan from this browser?")) resetLedger(profile.id); }}>Clear test payments</button>
+          <button className="text-xs text-muted-foreground hover:text-foreground underline" onClick={() => { if (window.confirm("Delete your test payments and plan?")) resetLedger().catch(setActionError); }}>Clear test payments</button>
         )}
       </div>
-      {ledger.receipts.length === 0 ? <Empty>No payments yet.</Empty> : (
+      <div className="mb-3"><ErrorNote error={actionError || ledgerError} /></div>
+      {ledgerLoading ? <Spinner /> : ledger.receipts.length === 0 ? <Empty>No payments yet.</Empty> : (
         <div className="surface rounded-2xl overflow-hidden">
           <table className="w-full text-sm">
             <thead className="bg-secondary/50 text-xs text-muted-foreground text-left">
@@ -166,11 +169,11 @@ export function PaymentsPage() {
         </div>
       )}
       <p className="text-xs text-muted-foreground mt-4 flex gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0 mt-px" aria-hidden />
-        {payments.testMode ? "Test mode: receipts are kept only in this browser, and card or UPI details are never stored." : "Payments are handled by a secure payment provider."}
+        {payments.testMode ? "Test mode: receipts are saved to your account, but card, UPI and bank details are never stored." : "Payments are handled by a secure payment provider."}
       </p>
 
       {charge && <Checkout charge={charge} email={profile.email ?? ""} onClose={() => setCharge(null)}
-        onPaid={method => addReceipt(profile.id, {
+        onPaid={method => addReceipt({
           description: charge.title, amount: charge.lines.reduce((s, l) => s + l.amount, 0), currency: charge.currency,
           method, bookingId: charge.bookingId, planId: charge.planId,
         })} />}
@@ -229,7 +232,7 @@ function expiryOk(v: string) {
   return yy > now.getFullYear() || (yy === now.getFullYear() && mm >= now.getMonth() + 1);
 }
 
-function Checkout({ charge, email, onClose, onPaid }: { charge: Charge; email: string; onClose: () => void; onPaid: (m: Method) => Receipt }) {
+function Checkout({ charge, email, onClose, onPaid }: { charge: Charge; email: string; onClose: () => void; onPaid: (m: Method) => Promise<Receipt> }) {
   const total = charge.lines.reduce((s, l) => s + l.amount, 0);
   const methods: Method[] = charge.currency === "INR" ? ["card", "upi", "netbanking"] : ["card"];
   const [method, setMethod] = useState<Method>("card");
@@ -257,8 +260,11 @@ function Checkout({ charge, email, onClose, onPaid }: { charge: Charge; email: s
   function finish(ok: boolean, why = "") {
     setStep("processing");
     setTimeout(() => {
-      if (ok) { setReceipt(onPaid(method)); setStep("success"); }
-      else { setError(why); setStep("failed"); }
+      if (!ok) { setError(why); setStep("failed"); return; }
+      onPaid(method).then(
+        r => { setReceipt(r); setStep("success"); },
+        e => { setError(`The payment couldn't be saved: ${friendlyError(e)}`); setStep("failed"); },
+      );
     }, 1600);
   }
 

@@ -59,7 +59,7 @@ export function PatientDashboard() {
   const { profile } = useAuth();
   const { data: bookings, loading } = useMyBookings();
   const { data: progress } = useMyProgress();
-  const ledger = useLedger(profile?.id);
+  const { ledger } = useLedger(profile?.id);
   if (!profile) return null;
   const next = bookings?.find(b => b.status === "booked" && !isPast(b.starts_at));
   const hadDiscovery = bookings?.some(b => b.kind === "discovery" && b.status !== "cancelled");
