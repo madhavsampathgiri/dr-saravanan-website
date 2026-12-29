@@ -1,5 +1,5 @@
 import { useState, type ElementType, type ReactNode } from "react";
-import { LayoutDashboard, User, FileText, Upload, Calendar, Users, ClipboardList, Leaf, LogOut, Menu, Globe } from "lucide-react";
+import { LayoutDashboard, User, FileText, Upload, Calendar, Users, ClipboardList, Leaf, LogOut, Menu, Globe, CreditCard } from "lucide-react";
 import { useAuth } from "../../../lib/auth";
 import { portal, site } from "../../../content";
 
@@ -10,6 +10,7 @@ const patientNav = (declined: boolean): NavItem[] => [
   { icon: Calendar, label: "Appointments", route: "patient/appointments" },
   { icon: FileText, label: "Health questionnaire", route: "patient/questionnaire", locked: declined },
   { icon: Upload, label: "Medical reports", route: "patient/reports", locked: declined },
+  { icon: CreditCard, label: "Payments", route: "patient/payments" },
   { icon: User, label: "My details", route: "patient/profile" },
 ];
 

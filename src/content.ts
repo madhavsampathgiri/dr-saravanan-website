@@ -58,10 +58,10 @@ export const doctor = {
 
 export const consultation = {
   durationMinutes: 30,
-  mode: "online",
+  mode: "online on Zoom",
   /** Short line shown on Home under the welcome text. */
   summary:
-    "One-on-one holistic health consultations, 30 minutes, held online.",
+    "One-on-one holistic health consultations, 30 minutes, held online on Zoom.",
   title: "One-on-One Holistic Health Consultations",
   intro:
     "Dr. Saravanan offers individualized consultations focused on lifestyle-related illnesses and chronic health conditions, including:",
@@ -86,8 +86,41 @@ export const disclaimer =
 
 export const fees = {
   domestic: { consultation: 1500, platform: 500 }, // INR, total ₹2,000
-  /** Set once confirmed, e.g. { consultation: 30, platform: 5 } (USD). */
-  international: null as null | { consultation: number; platform: number },
+  /** PLACEHOLDER until the doctor confirms the international fee (USD, total $35). */
+  international: { consultation: 30, platform: 5 } as null | { consultation: number; platform: number },
+};
+
+/**
+ * Patient payments page. While `testMode` is true it is a simulation only:
+ * nothing typed into the payment boxes is saved or sent anywhere, and only
+ * the test card numbers below are accepted. All prices are PLACEHOLDERS.
+ */
+export const payments = {
+  testMode: true,
+  /** Subscription plans offered beside pay-per-consultation. Placeholder prices. */
+  plans: [
+    {
+      id: "monthly",
+      name: "Monthly care plan",
+      consultations: 2,
+      per: "month",
+      inr: 3600,
+      usd: 60,
+      points: ["2 consultations a month", "Messages with the clinic between visits", "Cancel any time"],
+    },
+    {
+      id: "quarterly",
+      name: "3-month programme",
+      consultations: 6,
+      per: "3 months",
+      inr: 10000,
+      usd: 170,
+      points: ["6 consultations over 3 months", "Diet and lifestyle plan reviewed each month", "Cancel any time"],
+    },
+  ],
+  /** Test details shown on the checkout. Anything else is refused. */
+  testCards: { success: "4242 4242 4242 4242", declined: "4000 0000 0000 0002" },
+  testUpi: { success: "success@test", declined: "failure@test" },
 };
 
 export const enquiry = {
@@ -111,7 +144,7 @@ export const discoveryCall = {
   /** Set to false if discovery calls are charged for. */
   free: true,
   /** How the call happens; shown on the booking page. */
-  how: "Dr. Saravanan's clinic will call you on the phone number you give, or send a video link to your patient dashboard before the call.",
+  how: "Calls are held on Zoom. The Zoom link will appear on your patient dashboard before the call.",
   /** Short description on the booking page. */
   summary:
     "A short introductory call to talk about your health concern and whether a consultation is right for you. Booking one also creates your patient login.",
