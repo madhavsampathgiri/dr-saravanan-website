@@ -1,27 +1,30 @@
 import { useEffect, useState } from "react";
 import { fees, payments } from "../content";
 
+import { db } from "./supabase";
+
 /**
  * TEST PAYMENTS ONLY.
  *
- * Nothing typed into the checkout (card number, expiry, CVC, UPI ID, name)
- * is stored or sent anywhere: it lives in the checkout form's memory and is
- * dropped when the checkout closes. What is kept, in this browser only, is a
- * plain test receipt (what was paid for, amount, date) and the chosen test
- * plan, so the page can show history. No database, no payment provider.
+ * Nothing typed into the checkout (card number, expiry, CVC, UPI ID, bank,
+ * name) is stored or sent anywhere: it lives in the checkout form's memory
+ * and is dropped when the checkout closes. What is saved, to the patient's
+ * account (Supabase tables payments / subscriptions, migration 003), is a
+ * receipt: what was paid for, amount, currency, date, method type and a
+ * test flag. No payment provider is involved.
  */
 
 export type Currency = "INR" | "USD";
 export type Method = "card" | "upi" | "netbanking";
 
 export interface Receipt {
+  /** Receipt number shown to the patient. */
   id: string;
   at: string;
   description: string;
   amount: number;
   currency: Currency;
   method: Method;
-  /** Booking this paid for, if it was a single consultation. */
   bookingId?: string;
   planId?: string;
 }
@@ -35,57 +38,78 @@ export interface Subscription {
 
 interface Ledger { receipts: Receipt[]; subscription: Subscription | null }
 
-const key = (userId: string) => `test-payments:${userId}`;
+interface PaymentRow { receipt_no: string; paid_at: string; description: string; amount: number | string; currency: Currency; method: Method; booking_id: string | null; plan_id: string | null }
+interface SubRow { plan_id: string; started_at: string; renews_at: string; cancelled: boolean }
+
+const toReceipt = (r: PaymentRow): Receipt => ({
+  id: r.receipt_no, at: r.paid_at, description: r.description, amount: Number(r.amount), currency: r.currency,
+  method: r.method, bookingId: r.booking_id ?? undefined, planId: r.plan_id ?? undefined,
+});
+
+const empty: Ledger = { receipts: [], subscription: null };
+const ledgers = new Map<string, Ledger>();
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach(f => f());
 
-function read(userId: string): Ledger {
-  try {
-    const v = JSON.parse(localStorage.getItem(key(userId)) || "null");
-    if (v && Array.isArray(v.receipts)) return v as Ledger;
-  } catch { /* ignore */ }
-  return { receipts: [], subscription: null };
+async function load(userId: string): Promise<Ledger> {
+  const [p, s] = await Promise.all([
+    db().from("payments").select("receipt_no, paid_at, description, amount, currency, method, booking_id, plan_id").eq("patient_id", userId).order("paid_at", { ascending: false }),
+    db().from("subscriptions").select("plan_id, started_at, renews_at, cancelled").eq("patient_id", userId).maybeSingle(),
+  ]);
+  if (p.error) throw p.error;
+  if (s.error) throw s.error;
+  const sub = s.data as SubRow | null;
+  const l: Ledger = {
+    receipts: ((p.data ?? []) as PaymentRow[]).map(toReceipt),
+    subscription: sub ? { planId: sub.plan_id, startedAt: sub.started_at, renewsAt: sub.renews_at, cancelled: sub.cancelled } : null,
+  };
+  ledgers.set(userId, l);
+  return l;
 }
 
-function write(userId: string, l: Ledger) {
-  localStorage.setItem(key(userId), JSON.stringify(l));
-  listeners.forEach(f => f());
-}
-
+/** The patient's receipts and plan, from their account. */
 export function useLedger(userId: string | undefined) {
-  const [ledger, setLedger] = useState<Ledger>(() => (userId ? read(userId) : { receipts: [], subscription: null }));
+  const [state, setState] = useState<{ ledger: Ledger; loading: boolean; error: unknown }>(() => {
+    const c = userId ? ledgers.get(userId) : undefined;
+    return { ledger: c ?? empty, loading: !c, error: null };
+  });
   useEffect(() => {
     if (!userId) return;
-    const f = () => setLedger(read(userId));
+    let live = true;
+    const f = () => load(userId).then(
+      l => { if (live) setState({ ledger: l, loading: false, error: null }); },
+      e => { if (live) setState(s => ({ ...s, loading: false, error: e })); },
+    );
     f();
     listeners.add(f);
-    return () => { listeners.delete(f); };
+    return () => { live = false; listeners.delete(f); };
   }, [userId]);
-  return ledger;
+  return state;
 }
 
-export function addReceipt(userId: string, r: Omit<Receipt, "id" | "at">): Receipt {
-  const l = read(userId);
-  const receipt: Receipt = { ...r, id: "TEST-" + Math.random().toString(36).slice(2, 8).toUpperCase(), at: new Date().toISOString() };
-  l.receipts = [receipt, ...l.receipts];
-  if (r.planId) {
-    const plan = payments.plans.find(p => p.id === r.planId);
-    const renews = new Date();
-    renews.setMonth(renews.getMonth() + (plan?.per === "3 months" ? 3 : 1));
-    l.subscription = { planId: r.planId, startedAt: receipt.at, renewsAt: renews.toISOString(), cancelled: false };
-  }
-  write(userId, l);
-  return receipt;
+/** Saves a test receipt to the account (and starts the plan, for a plan). */
+export async function addReceipt(r: Omit<Receipt, "id" | "at">): Promise<Receipt> {
+  const plan = r.planId ? payments.plans.find(p => p.id === r.planId) : undefined;
+  const { data, error } = await db().rpc("record_test_payment", {
+    p_description: r.description, p_amount: r.amount, p_currency: r.currency, p_method: r.method,
+    p_booking: r.bookingId ?? null, p_plan: r.planId ?? null, p_months: plan ? (plan.per === "3 months" ? 3 : 1) : null,
+  });
+  if (error) throw error;
+  notify();
+  return toReceipt(data as PaymentRow);
 }
 
-export function setSubscriptionCancelled(userId: string, cancelled: boolean) {
-  const l = read(userId);
-  if (l.subscription) { l.subscription.cancelled = cancelled; write(userId, l); }
+export async function setSubscriptionCancelled(cancelled: boolean) {
+  const { error } = await db().rpc("set_my_plan_cancelled", { p_cancelled: cancelled });
+  if (error) throw error;
+  notify();
 }
 
-/** Clears this browser's test receipts and plan for the user. */
-export function resetLedger(userId: string) {
-  localStorage.removeItem(key(userId));
-  listeners.forEach(f => f());
+/** Removes the patient's test receipts and plan. */
+export async function resetLedger() {
+  const { error } = await db().rpc("clear_my_test_payments");
+  if (error) throw error;
+  notify();
 }
 
 export const currencyFor = (country: string | null | undefined): Currency =>
