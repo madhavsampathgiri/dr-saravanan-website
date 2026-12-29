@@ -8,6 +8,7 @@ import { Spinner } from "./components/portal/ui";
 import { prefetchSlots } from "./components/portal/SlotPicker";
 import { PatientDashboard, PatientAppointments, PatientProfile } from "./components/patient/PatientPages";
 import { HealthQuestionnairePage, ReportsPage } from "./components/patient/HealthPages";
+import { PaymentsPage } from "./components/patient/PaymentsPage";
 import { DoctorDashboard, DoctorPatients, DoctorPatientRecord, DoctorAvailability, DoctorAppointments } from "./components/doctor/DoctorPages";
 import { AuthProvider, useAuth } from "../lib/auth";
 import { portalReady } from "../lib/supabase";
@@ -77,6 +78,7 @@ function Router() {
         : sub[0] === "questionnaire" ? <HealthQuestionnairePage />
         : sub[0] === "reports" ? <ReportsPage />
         : sub[0] === "profile" ? <PatientProfile />
+        : sub[0] === "payments" ? <PaymentsPage />
         : <PatientDashboard />;
     }
     return <PortalLayout route={route}>{page}</PortalLayout>;

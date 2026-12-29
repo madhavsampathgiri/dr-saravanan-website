@@ -108,7 +108,7 @@ function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; 
       </div>
       {editing && (
         <form className="flex flex-wrap gap-2 mt-2 sm:ml-[13rem]" onSubmit={e => { e.preventDefault(); update({ meeting_link: link.trim() || null }); }}>
-          <input value={link} onChange={e => setLink(e.target.value)} type="url" placeholder="https://meet.google.com/…" className={`${inputCls} max-w-sm`} aria-label="Video call link" />
+          <input value={link} onChange={e => setLink(e.target.value)} type="url" placeholder="https://zoom.us/j/…" className={`${inputCls} max-w-sm`} aria-label="Zoom link" />
           <button className={btnPrimary}>Save link</button>
           <span className="text-xs text-muted-foreground self-center">The patient sees this link on their page.</span>
         </form>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type FormEvent } from "react";
 import { Clock, FileText, Mail, ClipboardList, CalendarCheck, Video, CheckCircle, Info, GraduationCap, ShieldCheck, AlertCircle, PhoneCall, UserCheck } from "lucide-react";
-import { site, doctor, consultation, fees, enquiry, discoveryCall, welcome, disclaimer } from "../../../content";
+import { site, doctor, consultation, fees, payments, enquiry, discoveryCall, welcome, disclaimer } from "../../../content";
 import { portalReady } from "../../../lib/supabase";
 
 type Nav = (p: string) => void;
@@ -102,6 +102,7 @@ export function FeeCards({ detailed = false }: { detailed?: boolean }) {
           <p className="text-sm text-muted-foreground mt-2">The fee for international consultations is shared when the clinic replies to your enquiry.</p>
         )}
       </div>
+      {payments.testMode && <p className="sm:col-span-2 text-xs text-muted-foreground">Fees shown are placeholders until confirmed.</p>}
     </div>
   );
 }

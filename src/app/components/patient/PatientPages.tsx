@@ -5,6 +5,7 @@ import { useAuth } from "../../../lib/auth";
 import { when, isPast, istLongDay } from "../../../lib/time";
 import { kindLabel, type Booking, type Slot } from "../../../lib/types";
 import { consultation, discoveryCall, fees } from "../../../content";
+import { useLedger, consultationFee, currencyFor, money } from "../../../lib/payments";
 import { SlotPicker } from "../portal/SlotPicker";
 import { notifyClinic } from "../public/BookDiscovery";
 import { NewPasswordForm } from "../auth/AuthPages";
@@ -15,7 +16,7 @@ import {
 
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
 
-function useMyBookings() {
+export function useMyBookings() {
   const { profile } = useAuth();
   return useLoad(async () => {
     if (!profile) return [] as Booking[];
@@ -46,7 +47,7 @@ function BookingRow({ b, onCancel }: { b: Booking; onCancel?: () => void }) {
       </div>
       <StatusPill status={b.status} />
       {upcoming && b.meeting_link && (
-        <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join call</a>
+        <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join Zoom</a>
       )}
       {upcoming && onCancel && <button onClick={onCancel} className={btnSmall}><X className="w-3 h-3" aria-hidden />Cancel</button>}
     </div>
@@ -57,11 +58,15 @@ export function PatientDashboard() {
   const { profile } = useAuth();
   const { data: bookings, loading } = useMyBookings();
   const { data: progress } = useMyProgress();
+  const ledger = useLedger(profile?.id);
   if (!profile) return null;
   const next = bookings?.find(b => b.status === "booked" && !isPast(b.starts_at));
   const hadDiscovery = bookings?.some(b => b.kind === "discovery" && b.status !== "cancelled");
   const first = profile.full_name.split(" ")[0];
   const declined = profile.status === "declined";
+  const subActive = Boolean(ledger.subscription && new Date(ledger.subscription.renewsAt) > new Date());
+  const unpaid = subActive ? 0 : (bookings ?? []).filter(b => b.kind === "consultation" && (b.status === "booked" || b.status === "completed") && !ledger.receipts.some(r => r.bookingId === b.id)).length;
+  const cur = currencyFor(profile.country);
 
   return (
     <Page>
@@ -80,8 +85,8 @@ export function PatientDashboard() {
               <div className="text-sm text-muted-foreground mb-4">{kindLabel(next.kind)} · {next.minutes} minutes</div>
               <div className="flex flex-wrap gap-2">
                 {next.meeting_link
-                  ? <a href={next.meeting_link} target="_blank" rel="noreferrer" className={`${btnPrimary} inline-flex items-center gap-2`}><Video className="w-4 h-4" aria-hidden />Join call</a>
-                  : <p className="text-xs text-muted-foreground">{next.kind === "discovery" ? discoveryCall.how : "A video link will appear here before your consultation."}</p>}
+                  ? <a href={next.meeting_link} target="_blank" rel="noreferrer" className={`${btnPrimary} inline-flex items-center gap-2`}><Video className="w-4 h-4" aria-hidden />Join Zoom call</a>
+                  : <p className="text-xs text-muted-foreground">{next.kind === "discovery" ? discoveryCall.how : "The Zoom link will appear here before your consultation."}</p>}
               </div>
             </>
           ) : (
@@ -103,6 +108,13 @@ export function PatientDashboard() {
           </ol>
         </Card>
       </div>
+
+      {unpaid > 0 && (
+        <div className="mb-4"><Notice>
+          You have {money(unpaid * consultationFee(cur).total, cur)} to pay for {unpaid} consultation{unpaid > 1 ? "s" : ""}.{" "}
+          <a href="#/patient/payments" className="text-primary underline">Pay now</a>
+        </Notice></div>
+      )}
 
       {profile.status === "new" && (
         <Notice>You can fill in the health questionnaire and upload recent reports now, so Dr. Saravanan can read them before your call. After the call, Dr. Saravanan confirms whether a consultation is right for you, and consultation booking opens here.</Notice>
@@ -169,7 +181,7 @@ export function PatientAppointments() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 mt-4">
               <div className="text-sm text-muted-foreground">
                 Fee: {intl ? (fees.international ? `US$${fees.international.consultation + fees.international.platform}` : "the clinic will confirm the fee") : inr(fees.domestic.consultation + fees.domestic.platform)}.
-                The clinic will tell you how to pay.
+                {" "}You can pay on the <a href="#/patient/payments" className="text-primary hover:underline">Payments</a> page.
               </div>
               <button disabled={!slot || busy} onClick={book} className={btnPrimary}>{busy ? "Booking…" : slot ? `Book ${when(slot.starts_at, false)}` : "Choose a time"}</button>
             </div>
