@@ -92,11 +92,26 @@ export interface GoogleFormTarget {
  * form's Responses tab and linked Sheet. The form must stay open to anyone
  * (no Google sign-in, no file uploads).
  *
- * - While `portal.testMode` is true, copies go to `test` (a dummy form), or
- *   nowhere if `test` is null. The doctor's real form never gets test entries.
+ * - While `portal.testMode` is true, copies go to `test`: the doctor's form
+ *   ("real"), a dummy form (e.g. `dummyTestForm`), or nowhere (null).
  * - Once test mode is off, copies go to `real`, the doctor's own form.
  */
-export const googleFormCopy: { enabled: boolean; real: GoogleFormTarget; test: GoogleFormTarget | null } = {
+/** Mythili's dummy "TEST - Health Questionnaire" form (create-test-questionnaire-form.gs). */
+export const dummyTestForm: GoogleFormTarget = {
+  action: "https://docs.google.com/forms/d/e/1FAIpQLSeeaaHdNcP6f8azXhIlm8X_bdAb0S7bVp5pwUKVhkT2jn1lzg/formResponse",
+  emailField: "emailAddress",
+  consentField: "entry.1637523776",
+  consentValue: "Yes I AGREE",
+  fields: {
+    name: "entry.2087837500", age: "entry.354842412", gender: "entry.345760930", height: "entry.303332999",
+    weight: "entry.1451294251", address: "entry.857372374", phone: "entry.1655321192", occupation: "entry.587697881",
+    referred_by: "entry.1043654656", concern: "entry.1831018907", past_history: "entry.780119879",
+    medications: "entry.950758048", diet: "entry.1166966569", allergies: "entry.325479997",
+    diet_plan: "entry.723630269", consume: "entry.1712589161", exercise: "entry.1350777045", stress: "entry.287592073",
+  },
+};
+
+export const googleFormCopy: { enabled: boolean; real: GoogleFormTarget; test: GoogleFormTarget | "real" | null } = {
   enabled: true,
   real: {
     action: "https://docs.google.com/forms/d/e/1FAIpQLScK-aTJEjIRCQtKOI6LFTvBdjynC5_eurldIeCkRFcVRuLBBw/formResponse",
@@ -104,20 +119,12 @@ export const googleFormCopy: { enabled: boolean; real: GoogleFormTarget; test: G
     consentField: "entry.543958388",
     consentValue: "Yes I AGREE",
   },
-  /** Dummy "TEST - Health Questionnaire" form, made by create-test-questionnaire-form.gs. Set to null to stop test copies. */
-  test: {
-    action: "https://docs.google.com/forms/d/e/1FAIpQLSeeaaHdNcP6f8azXhIlm8X_bdAb0S7bVp5pwUKVhkT2jn1lzg/formResponse",
-    emailField: "emailAddress",
-    consentField: "entry.1637523776",
-    consentValue: "Yes I AGREE",
-    fields: {
-      name: "entry.2087837500", age: "entry.354842412", gender: "entry.345760930", height: "entry.303332999",
-      weight: "entry.1451294251", address: "entry.857372374", phone: "entry.1655321192", occupation: "entry.587697881",
-      referred_by: "entry.1043654656", concern: "entry.1831018907", past_history: "entry.780119879",
-      medications: "entry.950758048", diet: "entry.1166966569", allergies: "entry.325479997",
-      diet_plan: "entry.723630269", consume: "entry.1712589161", exercise: "entry.1350777045", stress: "entry.287592073",
-    },
-  },
+  /**
+   * Form used while test mode is on. "real" sends to the doctor's form even in
+   * test mode (Mythili's choice, 2026-12-29); null sends nowhere. The dummy
+   * TEST form is kept below in case testing is needed again.
+   */
+  test: "real",
 };
 
 type Answers = Record<string, string | string[]>;
@@ -147,7 +154,9 @@ export function googleFormBody(answers: Answers, email: string, target: GoogleFo
 /** Which form gets the copy right now, if any. */
 export function googleFormTarget(testMode: boolean): GoogleFormTarget | null {
   if (!googleFormCopy.enabled) return null;
-  return testMode ? googleFormCopy.test : googleFormCopy.real;
+  if (!testMode) return googleFormCopy.real;
+  const t = googleFormCopy.test;
+  return t === "real" ? googleFormCopy.real : t;
 }
 
 /** Fire-and-forget: Google does not let the website read the reply, so this cannot confirm delivery. */
