@@ -58,6 +58,36 @@ export function DoctorDashboard() {
   );
 }
 
+// ---------------------------------------------------------------- Payments (test)
+
+/** Which bookings are paid, and which patients have an active plan. One fetch, shared by every row. */
+function usePaymentStatus() {
+  return useLoad(async () => {
+    const [p, s] = await Promise.all([
+      db().from("payments").select("booking_id, receipt_no, amount, currency, paid_at").not("booking_id", "is", null),
+      db().from("subscriptions").select("patient_id, renews_at"),
+    ]);
+    if (p.error) throw p.error;
+    if (s.error) throw s.error;
+    const paid = new Map<string, { receipt_no: string; amount: number; currency: string; paid_at: string }>();
+    for (const r of p.data ?? []) paid.set(r.booking_id as string, { ...r, amount: Number(r.amount) } as never);
+    const plans = new Set((s.data ?? []).filter(r => new Date(r.renews_at as string) > new Date()).map(r => r.patient_id as string));
+    return { paid, plans };
+  }, [], "dr:payments");
+}
+
+function PaymentPill({ b }: { b: Booking }) {
+  const { data } = usePaymentStatus();
+  if (b.kind !== "consultation" || b.status === "cancelled" || !data) return null;
+  const p = data.paid.get(b.id);
+  const [label, cls, title] = p
+    ? ["Paid", "bg-secondary text-primary", `${p.currency === "INR" ? "₹" : "US$"}${p.amount.toLocaleString("en-IN")} · receipt ${p.receipt_no}`]
+    : data.plans.has(b.patient_id)
+      ? ["Covered by plan", "bg-secondary text-primary", "The patient has an active plan"]
+      : ["Not paid", "bg-amber-50 text-amber-800", "No payment recorded yet"];
+  return <span title={title} className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${cls}`}>{label}</span>;
+}
+
 // ---------------------------------------------------------------- Bookings list (shared)
 
 function BookingList({ bookings, compact = false, onChange }: { bookings: Booking[]; compact?: boolean; onChange?: () => void }) {
@@ -95,6 +125,7 @@ function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; 
           <div className="text-xs text-muted-foreground truncate">{[p?.country, p?.phone].filter(Boolean).join(" · ")}</div>
         </div>
         <StatusPill status={b.status} />
+        <PaymentPill b={b} />
         {b.status === "booked" && (
           <div className="flex flex-wrap gap-1.5">
             {b.meeting_link && <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join Zoom</a>}
