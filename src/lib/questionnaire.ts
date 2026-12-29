@@ -104,8 +104,20 @@ export const googleFormCopy: { enabled: boolean; real: GoogleFormTarget; test: G
     consentField: "entry.543958388",
     consentValue: "Yes I AGREE",
   },
-  /** Dummy form for testing: paste the block the setup script logs. */
-  test: null,
+  /** Dummy "TEST - Health Questionnaire" form, made by create-test-questionnaire-form.gs. Set to null to stop test copies. */
+  test: {
+    action: "https://docs.google.com/forms/d/e/1FAIpQLSeeaaHdNcP6f8azXhIlm8X_bdAb0S7bVp5pwUKVhkT2jn1lzg/formResponse",
+    emailField: "emailAddress",
+    consentField: "entry.1637523776",
+    consentValue: "Yes I AGREE",
+    fields: {
+      name: "entry.2087837500", age: "entry.354842412", gender: "entry.345760930", height: "entry.303332999",
+      weight: "entry.1451294251", address: "entry.857372374", phone: "entry.1655321192", occupation: "entry.587697881",
+      referred_by: "entry.1043654656", concern: "entry.1831018907", past_history: "entry.780119879",
+      medications: "entry.950758048", diet: "entry.1166966569", allergies: "entry.325479997",
+      diet_plan: "entry.723630269", consume: "entry.1712589161", exercise: "entry.1350777045", stress: "entry.287592073",
+    },
+  },
 };
 
 type Answers = Record<string, string | string[]>;
