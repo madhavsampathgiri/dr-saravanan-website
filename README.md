@@ -12,6 +12,15 @@ All text, fees and settings are in **`src/content.ts`**. Anything left `null` or
 so you can fill details in as they arrive (qualifications, registration, photo, bio, international fee).
 Put the doctor's photo in `public/` and set `doctor.photo` to its file name.
 
+## English / Tamil
+
+Every screen has an English / தமிழ் switch and an "A+" larger-text button at the top; the choice is remembered.
+The Tamil wording is in **`src/i18n/ta.ts`** (English on the left, Tamil on the right). If an English text has no
+Tamil line, the English is shown. After changing any English text, run `npm run check:tamil` to list lines that
+need Tamil. Open `#/tamil-check` on the site to read all of it side by side; the health, consent and profile
+sections are marked for the doctor to check. Only the words on screen change: what patients type, and the
+answers saved and copied to the doctor's Google Form, always stay in English.
+
 ## Making the enquiry form send email
 
 1. Create a free form at https://formspree.io that forwards to the clinic's email.

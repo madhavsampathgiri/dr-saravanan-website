@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { portal } from "../content";
+import { t } from "./i18n";
 
 /**
  * The Supabase connection. The URL and publishable ("anon") key are safe to
@@ -23,10 +24,10 @@ export function db(): SupabaseClient {
 /** Turn a Supabase/Postgres error into a sentence for the screen. */
 export function friendlyError(e: unknown): string {
   const msg = (e && typeof e === "object" && "message" in e ? String((e as { message: unknown }).message) : String(e)) || "";
-  if (/SLOT_TAKEN|Database error saving new user/i.test(msg)) return "Sorry, that time was just taken or is no longer available. Please choose another.";
-  if (/Invalid login credentials/i.test(msg)) return "That email and password don't match. Please try again, or reset your password.";
-  if (/Email not confirmed/i.test(msg)) return "Please confirm your email first: open the link we emailed you.";
-  if (/rate limit/i.test(msg)) return "Too many attempts. Please wait a few minutes and try again.";
-  if (/Failed to fetch|NetworkError/i.test(msg)) return "Couldn't reach the server. Please check your connection and try again.";
-  return msg || "Something went wrong. Please try again.";
+  if (/SLOT_TAKEN|Database error saving new user/i.test(msg)) return t("Sorry, that time was just taken or is no longer available. Please choose another.");
+  if (/Invalid login credentials/i.test(msg)) return t("That email and password don't match. Please try again, or reset your password.");
+  if (/Email not confirmed/i.test(msg)) return t("Please confirm your email first: open the link we emailed you.");
+  if (/rate limit/i.test(msg)) return t("Too many attempts. Please wait a few minutes and try again.");
+  if (/Failed to fetch|NetworkError/i.test(msg)) return t("Couldn't reach the server. Please check your connection and try again.");
+  return (msg && t(msg)) || t("Something went wrong. Please try again.");
 }

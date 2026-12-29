@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 export type PatientStatus = "new" | "confirmed" | "declined";
 export type SlotKind = "discovery" | "consultation";
 export type BookingStatus = "booked" | "completed" | "cancelled" | "no_show";
@@ -54,7 +56,7 @@ export interface Report {
   reviewed_at: string | null;
 }
 
-export const kindLabel = (k: SlotKind) => (k === "discovery" ? "Discovery call" : "Consultation");
+export const kindLabel = (k: SlotKind) => t(k === "discovery" ? "Discovery call" : "Consultation");
 export const bookingStatusLabel: Record<BookingStatus, string> = {
   booked: "Booked", completed: "Completed", cancelled: "Cancelled", no_show: "Missed",
 };

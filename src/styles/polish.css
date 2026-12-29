@@ -73,3 +73,19 @@ main::-webkit-scrollbar-thumb { background: rgba(30, 92, 79, .18); border-radius
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ---- Easier reading for older patients ----
+   Slightly larger text everywhere, a "larger text" option (A+ at the top of
+   every screen), no tiny print, and roomier lines for Tamil script. */
+html { font-size: 17px; }
+html[data-text-size="large"] { font-size: 19.5px; }
+:root { --text-xs: 0.8125rem; --text-xs--line-height: 1.45; --text-sm: 0.9375rem; }
+.text-\[10px\], .text-\[11px\] { font-size: 0.75rem !important; }
+html[lang="ta"] body { line-height: 1.7; }
+html[lang="ta"] h1, html[lang="ta"] h2 { line-height: 1.35 !important; }
+html[lang="ta"] .eyebrow { letter-spacing: .02em; text-transform: none; font-size: .8rem; }
+
+/* Bottom tab bar in the portal on phones. */
+.tabbar a[aria-current="page"] { color: var(--primary); }
+.tabbar a[aria-current="page"] .tab-dot { background: var(--secondary); }
+html[lang="ta"] h1 { font-size: clamp(1.55rem, 3.6vw, 2.3rem) !important; }

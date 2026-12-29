@@ -13,6 +13,8 @@ import { DoctorDashboard, DoctorPatients, DoctorPatientRecord, DoctorAvailabilit
 import { AuthProvider, useAuth } from "../lib/auth";
 import { portalReady } from "../lib/supabase";
 import { site } from "../content";
+import { t, useLang } from "../lib/i18n";
+import { TamilReviewPage } from "./components/public/TamilReview";
 
 /** The route is the part of the address after "#/", without any "?…". */
 const readRoute = () => {
@@ -32,6 +34,9 @@ const portalRoutes = ["login", "book", "forgot-password", "reset-password"];
 function Router() {
   const [route, setRoute] = useState(readRoute);
   const { ready, session, profile, recovering, endRecovery } = useAuth();
+  // Re-draws every screen when English/Tamil or text size changes. Nothing
+  // is remounted, so whatever someone has typed stays in place.
+  const lang = useLang();
 
   useEffect(() => {
     const onHash = () => { setRoute(readRoute()); window.scrollTo(0, 0); };
@@ -59,8 +64,8 @@ function Router() {
 
   useEffect(() => {
     const label = publicTitles[route] ?? (area === "doctor" ? "Doctor portal" : area === "patient" ? "Patient portal" : undefined);
-    document.title = !route || route === "home" || !label ? `${site.name} · ${site.tagline}` : `${label} · ${site.name}`;
-  }, [route, area]);
+    document.title = !route || route === "home" || !label ? `${site.name} · ${t(site.tagline)}` : `${t(label)} · ${site.name}`;
+  }, [route, area, lang]);
 
   if (portalReady && (area === "patient" || area === "doctor")) {
     if (!ready || (session && !profile)) return <div className="p-8"><Spinner /></div>;
@@ -95,6 +100,7 @@ function Router() {
           : p === "book" ? <BookDiscoveryPage />
           : p === "login" ? (ready ? <LoginPage /> : <div className="p-8"><Spinner /></div>)
           : p === "forgot-password" ? <ForgotPasswordPage />
+          : p === "tamil-check" ? <TamilReviewPage />
           : p === "reset-password" ? <SetNewPasswordPage onDone={() => { endRecovery(); setTimeout(() => go(home), 1200); }} />
           : <HomePage onNavigate={go} />}
       </main>

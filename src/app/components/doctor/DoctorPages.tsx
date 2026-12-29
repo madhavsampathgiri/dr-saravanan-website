@@ -7,6 +7,7 @@ import { addDays, istDate, istDay, istLongDay, istMoment, istTime, isPast, monda
 import { kindLabel, type Booking, type BookingStatus, type PatientStatus, type Profile, type Questionnaire, type Report, type Slot, type SlotKind } from "../../../lib/types";
 import { consultation, discoveryCall, portal } from "../../../content";
 import { openReport } from "../patient/HealthPages";
+import { t } from "../../../lib/i18n";
 import { Card, Empty, ErrorNote, Page, PageTitle, Spinner, StatusPill, btnOutline, btnPrimary, btnSmall, display, inputCls, must, useLoad } from "../portal/ui";
 
 const bookingSelect = "*, profiles(full_name, email, phone, country, status)";
@@ -32,25 +33,26 @@ export function DoctorDashboard() {
 
   return (
     <Page wide>
-      <PageTitle eyebrow={istLongDay(new Date())} title={`Hello, ${profile?.full_name || "Doctor"}`} sub="What's coming up in your practice." />
+      <PageTitle eyebrow={istLongDay(new Date())} title={t("Hello, {name}", { name: profile?.full_name || t("Doctor") })} sub={t("What's coming up in your practice.")} />
       {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : data && (
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
             {[
               { label: "Today's appointments", value: data.bookings.filter(b => istDate(b.starts_at) === today).length, href: "#/doctor/appointments" },
-              { label: "Patients to confirm", value: data.newPts, href: "#/doctor/patients" },
-              { label: "Reports to review", value: data.unreviewed, href: "#/doctor/patients?filter=confirmed" },
+              { label: "Patients to confirm", value: data.newPts, href: "#/doctor/patients", act: true },
+              { label: "Reports to review", value: data.unreviewed, href: "#/doctor/patients?filter=confirmed", act: true },
               { label: "Open times, next 7 days", value: data.openSlots, href: "#/doctor/availability" },
             ].map(s => (
-              <a key={s.label} href={s.href} className="surface lift rounded-2xl p-5">
-                <div className="text-2xl text-foreground" style={display}>{s.value}</div>
-                <div className="text-xs text-muted-foreground">{s.label}</div>
+              <a key={s.label} href={s.href} className={`surface lift rounded-2xl p-5 ${s.act && s.value > 0 ? "ring-2 ring-accent/60" : ""}`}>
+                <div className="text-3xl text-foreground" style={display}>{s.value}</div>
+                <div className="text-sm text-muted-foreground">{t(s.label)}</div>
+                {s.act && s.value > 0 && <div className="text-sm text-accent mt-1">{t("Open →")}</div>}
               </a>
             ))}
           </div>
           <Card>
-            <h2 className="text-sm mb-3" style={{ fontWeight: 600 }}>Next 7 days</h2>
-            {data.bookings.length ? <BookingList bookings={data.bookings} compact /> : <Empty>No appointments in the next 7 days. <a className="text-primary underline" href="#/doctor/availability">Open some times</a>.</Empty>}
+            <h2 className="text-base mb-3" style={{ fontWeight: 600 }}>{t("Next 7 days")}</h2>
+            {data.bookings.length ? <BookingList bookings={data.bookings} compact /> : <Empty>{t("No appointments in the next 7 days.")} <a className="text-primary underline" href="#/doctor/availability">{t("Open some times")}</a>.</Empty>}
           </Card>
         </>
       )}
@@ -81,11 +83,11 @@ function PaymentPill({ b }: { b: Booking }) {
   if (b.kind !== "consultation" || b.status === "cancelled" || !data) return null;
   const p = data.paid.get(b.id);
   const [label, cls, title] = p
-    ? ["Paid", "bg-secondary text-primary", `${p.currency === "INR" ? "₹" : "US$"}${p.amount.toLocaleString("en-IN")} · receipt ${p.receipt_no}`]
+    ? [t("Paid"), "bg-secondary text-primary", `${p.currency === "INR" ? "₹" : "US$"}${p.amount.toLocaleString("en-IN")} · ${t("receipt")} ${p.receipt_no}`]
     : data.plans.has(b.patient_id)
-      ? ["Covered by plan", "bg-secondary text-primary", "The patient has an active plan"]
-      : ["Not paid", "bg-amber-50 text-amber-800", "No payment recorded yet"];
-  return <span title={title} className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${cls}`}>{label}</span>;
+      ? [t("Covered by plan"), "bg-secondary text-primary", t("The patient has an active plan")]
+      : [t("Not paid"), "bg-amber-50 text-amber-800", t("No payment recorded yet")];
+  return <span title={title} className={`text-xs px-2.5 py-1 rounded-full whitespace-nowrap ${cls}`}>{label}</span>;
 }
 
 // ---------------------------------------------------------------- Bookings list (shared)
@@ -113,27 +115,27 @@ function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; 
   const setStatus = (s: BookingStatus, ask?: string) => { if (!ask || window.confirm(ask)) update({ status: s }); };
 
   return (
-    <div className="py-3 text-sm">
+    <div className="py-3.5 text-base">
       <div className="flex flex-wrap items-center gap-3">
-        {b.kind === "discovery" ? <PhoneCall className="w-4 h-4 text-primary shrink-0" aria-hidden /> : <Calendar className="w-4 h-4 text-primary shrink-0" aria-hidden />}
-        <div className="w-40 shrink-0">
+        {b.kind === "discovery" ? <PhoneCall className="hidden sm:block w-4 h-4 text-primary shrink-0" aria-hidden /> : <Calendar className="hidden sm:block w-4 h-4 text-primary shrink-0" aria-hidden />}
+        <div className="w-full sm:w-44 shrink-0">
           <div className="text-foreground">{istDay(b.starts_at)}, {istTime(b.starts_at)}</div>
-          <div className="text-xs text-muted-foreground">{kindLabel(b.kind)} · {b.minutes} min</div>
+          <div className="text-sm text-muted-foreground">{kindLabel(b.kind)} · {t("{n} min", { n: b.minutes })}</div>
         </div>
         <div className="flex-1 min-w-0">
-          <a href={`#/doctor/patients/${b.patient_id}`} className="text-foreground hover:underline">{p?.full_name || p?.email || "Patient"}</a>
-          <div className="text-xs text-muted-foreground truncate">{[p?.country, p?.phone].filter(Boolean).join(" · ")}</div>
+          <a href={`#/doctor/patients/${b.patient_id}`} className="text-foreground hover:underline">{p?.full_name || p?.email || t("Patient")}</a>
+          <div className="text-sm text-muted-foreground truncate">{[p?.country, p?.phone].filter(Boolean).join(" · ")}</div>
         </div>
         <StatusPill status={b.status} />
         <PaymentPill b={b} />
         {b.status === "booked" && (
           <div className="flex flex-wrap gap-1.5">
-            {b.meeting_link && <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join Zoom</a>}
-            {p?.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className={btnSmall}><Phone className="w-3 h-3" aria-hidden />Call</a>}
-            <button onClick={() => setEditing(e => !e)} className={btnSmall}><LinkIcon className="w-3 h-3" aria-hidden />{b.meeting_link ? "Edit Zoom link" : "Add Zoom link"}</button>
-            {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("completed")} className={btnSmall}><Check className="w-3 h-3" aria-hidden />Done</button>}
-            {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("no_show")} className={btnSmall}>Missed</button>}
-            {!compact && <button onClick={() => setStatus("cancelled", `Cancel this ${kindLabel(b.kind).toLowerCase()} with ${p?.full_name ?? "the patient"}? Please also let them know.`)} className={btnSmall}><X className="w-3 h-3" aria-hidden />Cancel</button>}
+            {b.meeting_link && <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-sm bg-primary text-white px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5"><Video className="w-4 h-4" aria-hidden />{t("Join Zoom")}</a>}
+            {p?.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className={btnSmall}><Phone className="w-3 h-3" aria-hidden />{t("Call")}</a>}
+            <button onClick={() => setEditing(e => !e)} className={btnSmall}><LinkIcon className="w-3 h-3" aria-hidden />{b.meeting_link ? t("Edit Zoom link") : t("Add Zoom link")}</button>
+            {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("completed")} className={btnSmall}><Check className="w-3 h-3" aria-hidden />{t("Done")}</button>}
+            {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("no_show")} className={btnSmall}>{t("Missed")}</button>}
+            {!compact && <button onClick={() => setStatus("cancelled", t(b.kind === "discovery" ? "Cancel this discovery call with {name}? Please also let them know." : "Cancel this consultation with {name}? Please also let them know.", { name: p?.full_name ?? t("the patient") }))} className={btnSmall}><X className="w-3 h-3" aria-hidden />{t("Cancel")}</button>}
           </div>
         )}
       </div>
@@ -141,13 +143,13 @@ function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; 
         <form className="flex flex-wrap gap-2 mt-2 sm:ml-[13rem]" onSubmit={e => {
           e.preventDefault();
           const v = link.trim();
-          if (v && !/^https:\/\/\S+$/i.test(v)) { setError(new Error("Paste the full Zoom link, starting with https://")); return; }
+          if (v && !/^https:\/\/\S+$/i.test(v)) { setError(new Error(t("Paste the full Zoom link, starting with https://"))); return; }
           update({ meeting_link: v || null });
         }}>
-          <input value={link} onChange={e => setLink(e.target.value)} type="url" placeholder="https://zoom.us/j/…" className={`${inputCls} max-w-sm`} aria-label="Zoom link" />
-          <button className={btnPrimary}>Save link</button>
-          {b.meeting_link && <button type="button" onClick={() => { setLink(""); update({ meeting_link: null }); }} className={btnOutline}>Remove</button>}
-          <span className="text-xs text-muted-foreground self-center">Only this patient sees it, with a Join button on their page.</span>
+          <input value={link} onChange={e => setLink(e.target.value)} type="url" placeholder="https://zoom.us/j/…" className={`${inputCls} max-w-sm`} aria-label={t("Zoom link")} />
+          <button className={btnPrimary}>{t("Save link")}</button>
+          {b.meeting_link && <button type="button" onClick={() => { setLink(""); update({ meeting_link: null }); }} className={btnOutline}>{t("Remove")}</button>}
+          <span className="text-sm text-muted-foreground self-center">{t("Only this patient sees it, with a Join button on their page.")}</span>
         </form>
       )}
       <ErrorNote error={error} />
@@ -171,15 +173,15 @@ export function DoctorAppointments() {
 
   return (
     <Page wide>
-      <PageTitle eyebrow="Schedule" title="Appointments" sub="Times in India time (IST)." />
+      <PageTitle eyebrow={t("Schedule")} title={t("Appointments")} sub={t("Times in India time (IST).")} />
       <div className="flex gap-2 mb-3">
-        {(["upcoming", "past"] as const).map(t => (
-          <button key={t} onClick={() => setTab(t)} className={`px-4 py-1.5 rounded-lg text-sm ${tab === t ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>{t === "upcoming" ? "Upcoming" : "Past and cancelled"}</button>
+        {(["upcoming", "past"] as const).map(k => (
+          <button key={k} onClick={() => setTab(k)} className={`px-4 py-2.5 rounded-xl text-base ${tab === k ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>{k === "upcoming" ? t("Upcoming") : t("Past and cancelled")}</button>
         ))}
       </div>
-      {needsUpdate > 0 && <p className="text-xs text-muted-foreground mb-2">Mark past appointments as done or missed to keep records tidy.</p>}
+      {needsUpdate > 0 && <p className="text-sm text-muted-foreground mb-2">{t("Mark past appointments as done or missed to keep records tidy.")}</p>}
       <Card>
-        {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : data?.length ? <BookingList bookings={data} onChange={reload} /> : <Empty>Nothing here yet.</Empty>}
+        {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : data?.length ? <BookingList bookings={data} onChange={reload} /> : <Empty>{t("Nothing here yet.")}</Empty>}
       </Card>
     </Page>
   );
@@ -211,27 +213,27 @@ export function DoctorPatients() {
 
   return (
     <Page wide>
-      <PageTitle eyebrow="Practice" title="Patients" sub="Everyone who has booked a discovery call. Confirming a patient lets them book consultations." />
+      <PageTitle eyebrow={t("Practice")} title={t("Patients")} sub={t("Everyone who has booked a discovery call. Confirming a patient lets them book consultations.")} />
       <div className="flex flex-wrap gap-2 mb-3 items-center">
         {filters.map(f => (
-          <button key={f.key} onClick={() => setFilter(f.key)} className={`px-4 py-1.5 rounded-lg text-sm ${filter === f.key ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>{f.label}</button>
+          <button key={f.key} onClick={() => setFilter(f.key)} className={`px-4 py-2.5 rounded-xl text-base ${filter === f.key ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>{t(f.label)}</button>
         ))}
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, email or phone" className={`${inputCls} max-w-xs ml-auto`} aria-label="Search patients" />
+        <input value={search} onChange={e => setSearch(e.target.value)} placeholder={t("Search name, email or phone")} className={`${inputCls} max-w-xs sm:ml-auto`} aria-label={t("Search patients")} />
       </div>
       <div className="surface rounded-2xl overflow-x-auto">
-        {loading && !data ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorNote error={error} /></div> : !shown.length ? <div className="p-4"><Empty>No patients here.</Empty></div> : (
-          <table className="w-full text-sm">
-            <thead className="text-xs text-muted-foreground border-b border-border">
-              <tr>{["Name", "Contact", "Country", "Joined", "Next appointment", "Status"].map(h => <th key={h} className="text-left p-3" style={{ fontWeight: 500 }}>{h}</th>)}</tr>
+        {loading && !data ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorNote error={error} /></div> : !shown.length ? <div className="p-4"><Empty>{t("No patients here.")}</Empty></div> : (
+          <table className="w-full text-base">
+            <thead className="text-sm text-muted-foreground border-b border-border">
+              <tr>{["Name", "Contact", "Country", "Joined", "Next appointment", "Status"].map(h => <th key={h} className="text-left p-3" style={{ fontWeight: 500 }}>{t(h)}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-border">
               {shown.map(p => (
                 <tr key={p.id} className="hover:bg-muted/40 cursor-pointer" onClick={() => { window.location.hash = `/doctor/patients/${p.id}`; }}>
-                  <td className="p-3"><a href={`#/doctor/patients/${p.id}`} className="text-foreground hover:underline">{p.full_name || "(no name)"}</a>{p.unreviewed > 0 && <span className="ml-2 text-[10px] bg-accent text-white rounded-full px-1.5 py-0.5">{p.unreviewed} new report{p.unreviewed > 1 ? "s" : ""}</span>}</td>
-                  <td className="p-3 text-xs text-muted-foreground">{p.email}<br />{p.phone}</td>
-                  <td className="p-3">{p.country}</td>
+                  <td className="p-3"><a href={`#/doctor/patients/${p.id}`} className="text-foreground hover:underline">{p.full_name || t("(no name)")}</a>{p.unreviewed > 0 && <span className="ml-2 text-xs bg-accent text-white rounded-full px-2 py-0.5">{t(p.unreviewed > 1 ? "{n} new reports" : "{n} new report", { n: p.unreviewed })}</span>}</td>
+                  <td className="p-3 text-sm text-muted-foreground">{p.email}<br />{p.phone}</td>
+                  <td className="p-3">{p.country ? t(p.country) : ""}</td>
                   <td className="p-3 whitespace-nowrap">{istDay(p.created_at)}</td>
-                  <td className="p-3 whitespace-nowrap">{p.next ? <>{istDay(p.next.starts_at)}, {istTime(p.next.starts_at)}<div className="text-xs text-muted-foreground">{kindLabel(p.next.kind)}</div></> : "—"}</td>
+                  <td className="p-3 whitespace-nowrap">{p.next ? <>{istDay(p.next.starts_at)}, {istTime(p.next.starts_at)}<div className="text-sm text-muted-foreground">{kindLabel(p.next.kind)}</div></> : "—"}</td>
                   <td className="p-3"><StatusPill status={p.status} /></td>
                 </tr>
               ))}
@@ -256,7 +258,7 @@ export function DoctorPatientRecord({ id }: { id: string }) {
   const [actionError, setActionError] = useState<unknown>(null);
 
   async function setStatus(s: PatientStatus) {
-    if (s === "declined" && !window.confirm("Decline this patient? They will no longer be able to book, fill in forms or upload reports. Please also let them know by email.")) return;
+    if (s === "declined" && !window.confirm(t("Decline this patient? They will no longer be able to book, fill in forms or upload reports. Please also let them know by email."))) return;
     setActionError(null);
     const { error } = await db().rpc("set_patient_status", { p_patient: id, p_status: s });
     if (error) setActionError(error); else reload();
@@ -267,18 +269,18 @@ export function DoctorPatientRecord({ id }: { id: string }) {
   }
 
   if (loading && !data) return <Page><Spinner /></Page>;
-  if (error || !data) return <Page><ErrorNote error={error ?? "Patient not found."} /></Page>;
+  if (error || !data) return <Page><ErrorNote error={error ?? t("Patient not found.")} /></Page>;
   const { profile: p, bookings, questionnaire: q, reports } = data;
   const mail = p.email ? `mailto:${p.email}?subject=${encodeURIComponent("Your consultation with Dr. Saravanan")}` : null;
 
   return (
     <Page wide>
-      <a href="#/doctor/patients" className="text-sm text-primary hover:underline inline-flex items-center gap-1 mb-3"><ChevronLeft className="w-4 h-4" aria-hidden />All patients</a>
-      <PageTitle eyebrow="Patient record" title={p.full_name || "(no name)"} sub={<>Joined {istDay(p.created_at)} · <StatusPill status={p.status} /></>}>
+      <a href="#/doctor/patients" className="text-sm text-primary hover:underline inline-flex items-center gap-1 mb-3"><ChevronLeft className="w-4 h-4" aria-hidden />{t("All patients")}</a>
+      <PageTitle eyebrow={t("Patient record")} title={p.full_name || t("(no name)")} sub={<>{t("Joined {date}", { date: istDay(p.created_at) })} · <StatusPill status={p.status} /></>}>
         <div className="flex flex-wrap gap-2">
-          {p.status !== "confirmed" && <button onClick={() => setStatus("confirmed")} className={btnPrimary + " inline-flex items-center gap-1"}><Check className="w-4 h-4" aria-hidden />Confirm as patient</button>}
-          {p.status !== "declined" && <button onClick={() => setStatus("declined")} className={btnSmall}><X className="w-3 h-3" aria-hidden />Decline</button>}
-          {p.status === "declined" && <button onClick={() => setStatus("new")} className={btnSmall}>Undo decline</button>}
+          {p.status !== "confirmed" && <button onClick={() => setStatus("confirmed")} className={btnPrimary + " inline-flex items-center gap-1"}><Check className="w-4 h-4" aria-hidden />{t("Confirm as patient")}</button>}
+          {p.status !== "declined" && <button onClick={() => setStatus("declined")} className={btnSmall}><X className="w-3 h-3" aria-hidden />{t("Decline")}</button>}
+          {p.status === "declined" && <button onClick={() => setStatus("new")} className={btnSmall}>{t("Undo decline")}</button>}
         </div>
       </PageTitle>
       <ErrorNote error={actionError} />
@@ -286,28 +288,28 @@ export function DoctorPatientRecord({ id }: { id: string }) {
       <div className="grid lg:grid-cols-[1fr_1.4fr] gap-4 mt-2">
         <div className="space-y-4">
           <Card>
-            <h2 className="text-sm mb-3" style={{ fontWeight: 600 }}>Contact</h2>
-            <dl className="text-sm space-y-1.5">
-              <div className="flex gap-2"><dt className="text-muted-foreground w-20">Email</dt><dd>{mail ? <a className="text-primary hover:underline inline-flex items-center gap-1" href={mail}><Mail className="w-3 h-3" aria-hidden />{p.email}</a> : "—"}</dd></div>
-              <div className="flex gap-2"><dt className="text-muted-foreground w-20">Phone</dt><dd>{p.phone ? <a className="text-primary hover:underline" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a> : "—"}</dd></div>
-              <div className="flex gap-2"><dt className="text-muted-foreground w-20">Country</dt><dd>{p.country ?? "—"}</dd></div>
+            <h2 className="text-base mb-3" style={{ fontWeight: 600 }}>{t("Contact")}</h2>
+            <dl className="text-base space-y-1.5">
+              <div className="flex gap-2"><dt className="text-muted-foreground w-24">{t("Email")}</dt><dd>{mail ? <a className="text-primary hover:underline inline-flex items-center gap-1" href={mail}><Mail className="w-3 h-3" aria-hidden />{p.email}</a> : "—"}</dd></div>
+              <div className="flex gap-2"><dt className="text-muted-foreground w-24">{t("Phone")}</dt><dd>{p.phone ? <a className="text-primary hover:underline" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a> : "—"}</dd></div>
+              <div className="flex gap-2"><dt className="text-muted-foreground w-24">{t("Country")}</dt><dd>{p.country ? t(p.country) : "—"}</dd></div>
             </dl>
           </Card>
           <Card>
-            <h2 className="text-sm mb-1" style={{ fontWeight: 600 }}>Appointments</h2>
-            {bookings.length ? <BookingList bookings={bookings} onChange={reload} /> : <Empty>No appointments.</Empty>}
+            <h2 className="text-base mb-1" style={{ fontWeight: 600 }}>{t("Appointments")}</h2>
+            {bookings.length ? <BookingList bookings={bookings} onChange={reload} /> : <Empty>{t("No appointments.")}</Empty>}
           </Card>
           <Card>
-            <h2 className="text-sm mb-3" style={{ fontWeight: 600 }}>Medical reports</h2>
-            {!reports.length ? <Empty>No reports uploaded yet.</Empty> : (
+            <h2 className="text-base mb-3" style={{ fontWeight: 600 }}>{t("Medical reports")}</h2>
+            {!reports.length ? <Empty>{t("No reports uploaded yet.")}</Empty> : (
               <div className="divide-y divide-border">
                 {reports.map(r => (
-                  <div key={r.id} className="py-2.5 flex flex-wrap items-center gap-2 text-sm">
+                  <div key={r.id} className="py-2.5 flex flex-wrap items-center gap-2 text-base">
                     <FileText className="w-4 h-4 text-primary" aria-hidden />
-                    <div className="flex-1 min-w-0"><div className="truncate">{r.file_name}</div><div className="text-xs text-muted-foreground">{istDay(r.uploaded_at)}</div></div>
-                    <button onClick={() => openReport(r.storage_path)} className={btnSmall}><Eye className="w-3 h-3" aria-hidden />View</button>
-                    {r.reviewed_at ? <span className="text-xs bg-secondary text-primary px-2 py-0.5 rounded-full">Reviewed</span>
-                      : <button onClick={() => markReviewed(r)} className={btnSmall}><Check className="w-3 h-3" aria-hidden />Mark reviewed</button>}
+                    <div className="flex-1 min-w-0"><div className="truncate">{r.file_name}</div><div className="text-sm text-muted-foreground">{istDay(r.uploaded_at)}</div></div>
+                    <button onClick={() => openReport(r.storage_path)} className={btnSmall}><Eye className="w-3 h-3" aria-hidden />{t("View")}</button>
+                    {r.reviewed_at ? <span className="text-xs bg-secondary text-primary px-2.5 py-1 rounded-full">{t("Reviewed")}</span>
+                      : <button onClick={() => markReviewed(r)} className={btnSmall}><Check className="w-3 h-3" aria-hidden />{t("Mark reviewed")}</button>}
                   </div>
                 ))}
               </div>
@@ -315,19 +317,19 @@ export function DoctorPatientRecord({ id }: { id: string }) {
           </Card>
         </div>
         <Card>
-          <h2 className="text-sm mb-1" style={{ fontWeight: 600 }}>Health questionnaire</h2>
-          {!q?.submitted_at ? <Empty>{q ? "Started but not sent yet." : "Not filled in yet."}</Empty> : (
+          <h2 className="text-base mb-1" style={{ fontWeight: 600 }}>{t("Health questionnaire")}</h2>
+          {!q?.submitted_at ? <Empty>{q ? t("Started but not sent yet.") : t("Not filled in yet.")}</Empty> : (
             <>
-              <p className="text-xs text-muted-foreground mb-3">Sent {istDay(q.submitted_at)}{q.updated_at !== q.submitted_at && ` · last updated ${istDay(q.updated_at)}`}{q.consent_at && " · consent given"}</p>
+              <p className="text-sm text-muted-foreground mb-3">{t("Sent {date}", { date: istDay(q.submitted_at) })}{q.updated_at !== q.submitted_at && ` · ${t("last updated {date}", { date: istDay(q.updated_at) })}`}{q.consent_at && ` · ${t("consent given")}`}</p>
               {questionnaire.map(s => (
                 <div key={s.title} className="mb-4">
-                  <h3 className="text-xs uppercase tracking-wide text-muted-foreground mb-2">{s.title}</h3>
-                  <dl className="text-sm space-y-2">
+                  <h3 className="text-sm text-primary mb-2" style={{ fontWeight: 600 }}>{t(s.title)}</h3>
+                  <dl className="text-base space-y-2">
                     {s.questions.map(qq => {
                       const text = answerText(qq, q.answers);
                       return (
                         <div key={qq.id}>
-                          <dt className="text-muted-foreground text-xs">{qq.label}</dt>
+                          <dt className="text-muted-foreground text-sm">{t(qq.label)}</dt>
                           <dd className="whitespace-pre-wrap">{text || "—"}</dd>
                         </div>
                       );
@@ -361,7 +363,7 @@ export function DoctorAvailability() {
     ]);
     const slots = must(s) as Slot[];
     const booked = new Map<string, string>();
-    for (const row of (must(b) ?? []) as unknown as { slot_id: string | null; profiles: { full_name: string } | null }[]) if (row.slot_id) booked.set(row.slot_id, row.profiles?.full_name ?? "Booked");
+    for (const row of (must(b) ?? []) as unknown as { slot_id: string | null; profiles: { full_name: string } | null }[]) if (row.slot_id) booked.set(row.slot_id, row.profiles?.full_name ?? t("Booked"));
     const byKey = new Map<string, Slot>();
     for (const sl of slots) byKey.set(`${istDate(sl.starts_at)}|${istTime(sl.starts_at)}`, sl);
     return { byKey, booked };
@@ -408,7 +410,7 @@ export function DoctorAvailability() {
     if (error) { setError(error); return; }
     const rows = (prev ?? []).map(s => ({ ...s, starts_at: new Date(new Date(s.starts_at).getTime() + 7 * 864e5).toISOString() }))
       .filter(s => !isPast(s.starts_at));
-    if (!rows.length) { setError("Last week had no open times to copy."); return; }
+    if (!rows.length) { setError(t("Last week had no open times to copy.")); return; }
     const res = await db().from("slots").upsert(rows, { onConflict: "starts_at", ignoreDuplicates: true });
     if (res.error) setError(res.error); else reload();
   }
@@ -418,23 +420,23 @@ export function DoctorAvailability() {
 
   return (
     <Page wide>
-      <PageTitle eyebrow="Schedule" title="Weekly availability" sub="Tap an empty box to open that time for booking; tap an open time to close it. Changes are saved straight away. Times are India time (IST)." />
+      <PageTitle eyebrow={t("Schedule")} title={t("Weekly availability")} sub={t("Tap an empty box to open that time for booking; tap an open time to close it. Changes are saved straight away. Times are India time (IST).")} />
       <Card className="overflow-x-auto">
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <div className="flex items-center gap-1">
-            <button onClick={() => setWeek(addDays(week, -7))} disabled={week <= thisWeek} className="p-1.5 rounded-md hover:bg-muted disabled:opacity-30" aria-label="Previous week"><ChevronLeft className="w-4 h-4" /></button>
-            <div className="text-sm w-44 text-center" style={{ fontWeight: 600 }}>Week of {istDay(istMoment(week, "12:00"))}</div>
-            <button onClick={() => setWeek(addDays(week, 7))} className="p-1.5 rounded-md hover:bg-muted" aria-label="Next week"><ChevronRight className="w-4 h-4" /></button>
+            <button onClick={() => setWeek(addDays(week, -7))} disabled={week <= thisWeek} className="p-2 rounded-lg border border-border hover:bg-muted disabled:opacity-30" aria-label={t("Previous week")}><ChevronLeft className="w-5 h-5" /></button>
+            <div className="text-base w-52 text-center" style={{ fontWeight: 600 }}>{t("Week of {date}", { date: istDay(istMoment(week, "12:00")) })}</div>
+            <button onClick={() => setWeek(addDays(week, 7))} className="p-2 rounded-lg border border-border hover:bg-muted" aria-label={t("Next week")}><ChevronRight className="w-5 h-5" /></button>
           </div>
-          <div className="flex items-center gap-1 bg-muted rounded-lg p-1 text-xs" role="radiogroup" aria-label="Type of time to open">
+          <div className="flex items-center gap-1 bg-muted rounded-xl p-1 text-sm" role="radiogroup" aria-label={t("Type of time to open")}>
             {(["consultation", "discovery"] as SlotKind[]).map(k => (
               <button key={k} role="radio" aria-checked={mode === k} onClick={() => setMode(k)}
-                className={`px-3 py-1.5 rounded-md ${mode === k ? (k === "discovery" ? "bg-accent text-white" : "bg-primary text-white") : "text-muted-foreground"}`}>
-                Open {kindLabel(k).toLowerCase()}s ({minutesFor(k)} min)
+                className={`px-3 py-2 rounded-lg ${mode === k ? (k === "discovery" ? "bg-accent text-white" : "bg-primary text-white") : "text-muted-foreground"}`}>
+                {t(k === "discovery" ? "Open discovery calls ({n} min)" : "Open consultations ({n} min)", { n: minutesFor(k) })}
               </button>
             ))}
           </div>
-          <button onClick={copyLastWeek} className={btnSmall + " ml-auto"}><Copy className="w-3 h-3" aria-hidden />Copy last week's times</button>
+          <button onClick={copyLastWeek} className={btnSmall + " ml-auto"}><Copy className="w-3 h-3" aria-hidden />{t("Copy last week's times")}</button>
         </div>
         <ErrorNote error={error} />
         {loading && !data ? <Spinner /> : (
@@ -443,23 +445,23 @@ export function DoctorAvailability() {
               <tr><th className="w-12" />{days.map(d => <th key={d} className="py-2 text-muted-foreground" style={{ fontWeight: 500 }}>{istDay(istMoment(d, "12:00"))}</th>)}</tr>
             </thead>
             <tbody>
-              {times.map(t => (
-                <tr key={t}>
-                  <td className="pr-2 py-0.5 text-muted-foreground">{t}</td>
+              {times.map(tm => (
+                <tr key={tm}>
+                  <td className="pr-2 py-0.5 text-muted-foreground">{tm}</td>
                   {days.map(d => {
-                    const key = `${d}|${t}`;
+                    const key = `${d}|${tm}`;
                     const slot = data?.byKey.get(key);
                     const who = slot && data?.booked.get(slot.id);
-                    const past = isPast(istMoment(d, t));
+                    const past = isPast(istMoment(d, tm));
                     const cls = who ? "bg-primary text-white border-primary"
                       : slot ? (slot.kind === "discovery" ? "bg-accent/15 border-accent text-accent" : "bg-primary/10 border-primary text-primary")
                       : past ? "border-transparent bg-muted/40" : "border-border hover:border-primary/50 text-transparent";
                     return (
                       <td key={key} className="p-0.5">
-                        <button disabled={past || Boolean(who)} onClick={() => toggle(d, t)} title={who ? `Booked: ${who}` : undefined}
+                        <button disabled={past || Boolean(who)} onClick={() => toggle(d, tm)} title={who ? `${t("Booked")}: ${who}` : undefined}
                           className={`w-full h-8 rounded-md border truncate px-1 ${cls}`}
-                          aria-label={`${istDay(istMoment(d, "12:00"))} ${t}: ${who ? `booked by ${who}` : slot ? `open for ${kindLabel(slot.kind).toLowerCase()}` : "closed"}`}>
-                          {who ? who.split(" ")[0] : slot ? (slot.kind === "discovery" ? "Discovery" : "Consult") : "·"}
+                          aria-label={`${istDay(istMoment(d, "12:00"))} ${tm}: ${who ? t("booked by {name}", { name: who }) : slot ? t(slot.kind === "discovery" ? "open for discovery call" : "open for consultation") : t("closed")}`}>
+                          {who ? who.split(" ")[0] : slot ? (slot.kind === "discovery" ? t("Discovery") : t("Consult")) : "·"}
                         </button>
                       </td>
                     );
@@ -469,11 +471,11 @@ export function DoctorAvailability() {
             </tbody>
           </table>
         )}
-        <div className="flex flex-wrap gap-4 mt-4 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary/10 border border-primary" />Open for consultation</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-accent/15 border border-accent" />Open for discovery call</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary" />Booked</span>
-          <span className="ml-auto">{saving > 0 ? "Saving…" : `${count} open or booked this week · all changes saved`}</span>
+        <div className="flex flex-wrap gap-4 mt-4 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary/10 border border-primary" />{t("Open for consultation")}</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-accent/15 border border-accent" />{t("Open for discovery call")}</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary" />{t("Booked")}</span>
+          <span className="ml-auto">{saving > 0 ? t("Saving…") : t("{n} open or booked this week · all changes saved", { n: count })}</span>
         </div>
       </Card>
     </Page>
