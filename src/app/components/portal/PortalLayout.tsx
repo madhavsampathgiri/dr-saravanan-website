@@ -2,7 +2,7 @@ import { useState, type ElementType, type ReactNode } from "react";
 import { LayoutDashboard, User, FileText, Upload, Calendar, Users, ClipboardList, Leaf, LogOut, Menu, Globe, CreditCard, ChevronLeft, X } from "lucide-react";
 import { useAuth } from "../../../lib/auth";
 import { portal, site } from "../../../content";
-import { t } from "../../../lib/i18n";
+import { t, tShort, useLang } from "../../../lib/i18n";
 import { LanguageSwitch, TextSizeSwitch } from "../layout/Prefs";
 
 /** `label` is English and translated when shown; `short` is the label in the phone tab bar. */
@@ -27,6 +27,10 @@ const doctorNav: NavItem[] = [
 export function PortalLayout({ route, children }: { route: string; children: ReactNode }) {
   const { profile, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  // Tamil words are longer, so in Tamil the side menu appears only from laptop width
+  // (tablets get the phone layout with tabs). English keeps its tablet layout.
+  const ta = useLang() === "ta";
+  const bp = (en: string, tam: string) => (ta ? tam : en);
   const isDoctor = profile?.role === "doctor";
   const nav = isDoctor ? doctorNav : patientNav(profile?.status === "declined");
   const name = profile?.full_name || profile?.email || "";
@@ -44,7 +48,7 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
           <div className="text-sm text-sidebar-foreground/75 leading-none">{portalName}</div>
           <div className="text-base text-sidebar-foreground leading-tight mt-1" style={{ fontFamily: "var(--font-display)", fontWeight: 600 }}>{site.name}</div>
         </div>
-        <button className="md:hidden p-2 rounded-lg text-white/80 hover:bg-white/10" onClick={() => setOpen(false)} aria-label={t("Close")}><X className="w-5 h-5" /></button>
+        <button className={`${bp("md:hidden", "lg:hidden")} p-2 rounded-lg text-white/80 hover:bg-white/10`} onClick={() => setOpen(false)} aria-label={t("Close")}><X className="w-5 h-5" /></button>
       </div>
       <div className="mx-3 my-3 px-3 py-2.5 rounded-xl bg-white/5 flex items-center gap-2.5">
         <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center shrink-0 text-sm text-white shadow-sm">{initials}</div>
@@ -75,9 +79,9 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
-      <aside className="hidden md:flex w-72 shrink-0 flex-col hero-panel">{sidebar}</aside>
+      <aside className={`hidden ${bp("md:flex", "lg:flex")} w-72 shrink-0 flex-col hero-panel`}>{sidebar}</aside>
       {open && (
-        <div className="fixed inset-0 z-50 md:hidden">
+        <div className={`fixed inset-0 z-50 ${bp("md:hidden", "lg:hidden")}`}>
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />
           <aside className="absolute left-0 top-0 bottom-0 w-[85%] max-w-xs hero-panel flex flex-col">{sidebar}</aside>
         </div>
@@ -85,17 +89,17 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top bar on every screen: menu (phones), back to the dashboard, language and text size. */}
         <header className="bg-card/90 backdrop-blur border-b border-border min-h-16 flex items-center px-3 sm:px-6 gap-2 shrink-0">
-          <button className="md:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-white" onClick={() => setOpen(true)}>
+          <button className={`${bp("md:hidden", "lg:hidden")} inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-border bg-white shrink-0`} onClick={() => setOpen(true)}>
             <Menu className="w-5 h-5" aria-hidden /><span className="text-sm">{t("Menu")}</span>
           </button>
           {route !== home ? (
-            <a href={`#/${home}`} className="hidden md:inline-flex items-center gap-1 text-base text-primary hover:underline underline-offset-4">
+            <a href={`#/${home}`} className={`hidden ${bp("md:inline-flex", "lg:inline-flex")} items-center gap-1 text-base text-primary hover:underline underline-offset-4`}>
               <ChevronLeft className="w-5 h-5" aria-hidden />{t("Back to dashboard")}
             </a>
           ) : (
-            <span className="hidden md:inline text-base text-muted-foreground">{portalName}</span>
+            <span className={`hidden ${bp("md:inline", "lg:inline")} text-base text-muted-foreground`}>{portalName}</span>
           )}
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2 shrink-0">
             <LanguageSwitch compact />
             <TextSizeSwitch />
           </div>
@@ -105,20 +109,20 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
             {t("Test version: please use made-up details only, not real health information.")}
           </div>
         )}
-        <main className="flex-1 overflow-y-auto pb-20 md:pb-0" key={route}>
+        <main className={`flex-1 overflow-y-auto pb-20 ${bp("md:pb-0", "lg:pb-0")}`} key={route}>
           {route !== home && current && (
-            <a href={`#/${home}`} className="md:hidden inline-flex items-center gap-1 text-base text-primary px-4 pt-4"><ChevronLeft className="w-5 h-5" aria-hidden />{t("Back to dashboard")}</a>
+            <a href={`#/${home}`} className={`${bp("md:hidden", "lg:hidden")} inline-flex items-center gap-1 text-base text-primary px-4 pt-4`}><ChevronLeft className="w-5 h-5" aria-hidden />{t("Back to dashboard")}</a>
           )}
           {children}
         </main>
         {/* Phones: large tabs along the bottom for the main pages. */}
-        <nav className="tabbar md:hidden fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border grid shadow-[0_-4px_16px_-8px_rgba(18,53,45,0.2)]"
+        <nav className={`tabbar ${bp("md:hidden", "lg:hidden")} fixed bottom-0 inset-x-0 z-40 bg-card border-t border-border grid shadow-[0_-4px_16px_-8px_rgba(18,53,45,0.2)]`}
           style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))`, paddingBottom: "env(safe-area-inset-bottom)" }} aria-label={t("Main pages")}>
           {tabs.map(item => (
             <a key={item.route} href={`#/${item.route}`} aria-current={active(item.route) ? "page" : undefined}
               className="flex flex-col items-center justify-center gap-0.5 py-2 text-muted-foreground min-h-16">
               <span className="tab-dot rounded-full px-3 py-1"><item.icon className="w-5 h-5" aria-hidden /></span>
-              <span className="text-xs leading-tight text-center">{t(item.short ?? item.label)}</span>
+              <span className="text-xs leading-tight text-center px-0.5">{tShort(item.short ?? item.label)}</span>
             </a>
           ))}
         </nav>
