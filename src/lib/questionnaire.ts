@@ -76,48 +76,72 @@ export const questionnaire: QuestionSection[] = [
 export const consentText =
   "By filling this form, I give my consent for the consultation with Dr R Saravanan. I understand that it is my responsibility to provide accurate details about my health. I agree to follow the recommended nutritional/dietary and lifestyle changes.";
 
+export interface GoogleFormTarget {
+  /** The form's ".../formResponse" address. */
+  action: string;
+  /** Field that receives the patient's email ("emailAddress" when the form collects emails). */
+  emailField: string;
+  consentField: string;
+  consentValue: string;
+  /** Question id -> "entry.N". Leave out to use each question's `gform`. */
+  fields?: Record<string, string>;
+}
+
 /**
- * Copy each sent questionnaire into the doctor's Google Form, so it also
- * appears in the form's Responses tab and linked Sheet. Copies are sent only
- * while `portal.testMode` is false, so test entries never reach the real form.
- * The form must stay open to anyone (no Google sign-in, no file uploads).
+ * Copy each sent questionnaire into a Google Form, so it also appears in that
+ * form's Responses tab and linked Sheet. The form must stay open to anyone
+ * (no Google sign-in, no file uploads).
+ *
+ * - While `portal.testMode` is true, copies go to `test` (a dummy form), or
+ *   nowhere if `test` is null. The doctor's real form never gets test entries.
+ * - Once test mode is off, copies go to `real`, the doctor's own form.
  */
-export const googleFormCopy = {
+export const googleFormCopy: { enabled: boolean; real: GoogleFormTarget; test: GoogleFormTarget | null } = {
   enabled: true,
-  action: "https://docs.google.com/forms/d/e/1FAIpQLScK-aTJEjIRCQtKOI6LFTvBdjynC5_eurldIeCkRFcVRuLBBw/formResponse",
-  /** The form collects email as a typed answer. */
-  emailField: "emailAddress",
-  consentField: "entry.543958388",
-  consentValue: "Yes I AGREE",
+  real: {
+    action: "https://docs.google.com/forms/d/e/1FAIpQLScK-aTJEjIRCQtKOI6LFTvBdjynC5_eurldIeCkRFcVRuLBBw/formResponse",
+    emailField: "emailAddress",
+    consentField: "entry.543958388",
+    consentValue: "Yes I AGREE",
+  },
+  /** Dummy form for testing: paste the block the setup script logs. */
+  test: null,
 };
 
 type Answers = Record<string, string | string[]>;
 
 /** Builds the Google Form submission body from saved answers. */
-export function googleFormBody(answers: Answers, email: string): URLSearchParams {
+export function googleFormBody(answers: Answers, email: string, target: GoogleFormTarget = googleFormCopy.real): URLSearchParams {
   const body = new URLSearchParams();
-  body.append(googleFormCopy.emailField, email);
+  body.append(target.emailField, email);
   for (const s of questionnaire) for (const q of s.questions) {
-    if (!q.gform) continue;
+    const field = target.fields ? target.fields[q.id] : q.gform;
+    if (!field) continue;
     const v = answers[q.id];
     const values = Array.isArray(v) ? v : v ? [v] : [];
     for (const one of values) {
       if (one === OTHER && "other" in q && q.other) {
-        body.append(q.gform, "__other_option__");
-        body.append(`${q.gform}.other_option_response`, String(answers[`${q.id}_other`] ?? ""));
+        body.append(field, "__other_option__");
+        body.append(`${field}.other_option_response`, String(answers[`${q.id}_other`] ?? ""));
       } else {
-        body.append(q.gform, one);
+        body.append(field, one);
       }
     }
   }
-  body.append(googleFormCopy.consentField, googleFormCopy.consentValue);
+  body.append(target.consentField, target.consentValue);
   return body;
 }
 
+/** Which form gets the copy right now, if any. */
+export function googleFormTarget(testMode: boolean): GoogleFormTarget | null {
+  if (!googleFormCopy.enabled) return null;
+  return testMode ? googleFormCopy.test : googleFormCopy.real;
+}
+
 /** Fire-and-forget: Google does not let the website read the reply, so this cannot confirm delivery. */
-export async function copyToGoogleForm(answers: Answers, email: string): Promise<void> {
+export async function copyToGoogleForm(answers: Answers, email: string, target: GoogleFormTarget): Promise<void> {
   try {
-    await fetch(googleFormCopy.action, { method: "POST", mode: "no-cors", body: googleFormBody(answers, email) });
+    await fetch(target.action, { method: "POST", mode: "no-cors", body: googleFormBody(answers, email, target) });
   } catch {
     // The portal copy is the record of truth; a failed copy must not block the patient.
   }

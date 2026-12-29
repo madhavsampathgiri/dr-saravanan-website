@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { FileText, Trash2, Upload, Eye, CheckCircle } from "lucide-react";
 import { db } from "../../../lib/supabase";
 import { useAuth } from "../../../lib/auth";
-import { questionnaire, consentText, OTHER, googleFormCopy, copyToGoogleForm, type Question } from "../../../lib/questionnaire";
+import { questionnaire, consentText, OTHER, googleFormTarget, copyToGoogleForm, type Question } from "../../../lib/questionnaire";
 import { portal } from "../../../content";
 import { istDay } from "../../../lib/time";
 import type { Questionnaire, Report } from "../../../lib/types";
@@ -114,7 +114,8 @@ export function HealthQuestionnairePage() {
     if (error) { setSaveError(error); return; }
     setData(res as Questionnaire);
     setSaved(submit ? "submitted" : "draft");
-    if (submit && googleFormCopy.enabled && !portal.testMode) copyToGoogleForm(answers, profile!.email ?? "");
+    const target = submit ? googleFormTarget(portal.testMode) : null;
+    if (target) copyToGoogleForm(answers, profile!.email ?? "", target);
     if (submit && !data?.submitted_at) notifyClinic("Health questionnaire submitted", { name: profile!.full_name, email: profile!.email ?? "" });
   }
 
