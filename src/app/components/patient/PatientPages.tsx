@@ -49,6 +49,7 @@ function BookingRow({ b, onCancel }: { b: Booking; onCancel?: () => void }) {
       {upcoming && b.meeting_link && (
         <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join Zoom</a>
       )}
+      {upcoming && !b.meeting_link && <span className="text-xs text-muted-foreground">Zoom link coming soon</span>}
       {upcoming && onCancel && <button onClick={onCancel} className={btnSmall}><X className="w-3 h-3" aria-hidden />Cancel</button>}
     </div>
   );

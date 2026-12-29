@@ -7,7 +7,7 @@ import { addDays, istDate, istDay, istLongDay, istMoment, istTime, isPast, monda
 import { kindLabel, type Booking, type BookingStatus, type PatientStatus, type Profile, type Questionnaire, type Report, type Slot, type SlotKind } from "../../../lib/types";
 import { consultation, discoveryCall, portal } from "../../../content";
 import { openReport } from "../patient/HealthPages";
-import { Card, Empty, ErrorNote, Page, PageTitle, Spinner, StatusPill, btnPrimary, btnSmall, display, inputCls, must, useLoad } from "../portal/ui";
+import { Card, Empty, ErrorNote, Page, PageTitle, Spinner, StatusPill, btnOutline, btnPrimary, btnSmall, display, inputCls, must, useLoad } from "../portal/ui";
 
 const bookingSelect = "*, profiles(full_name, email, phone, country, status)";
 const minutesFor = (k: SlotKind) => (k === "discovery" ? discoveryCall.minutes : consultation.durationMinutes);
@@ -97,9 +97,9 @@ function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; 
         <StatusPill status={b.status} />
         {b.status === "booked" && (
           <div className="flex flex-wrap gap-1.5">
-            {b.meeting_link && <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join</a>}
+            {b.meeting_link && <a href={b.meeting_link} target="_blank" rel="noreferrer" className="text-xs bg-primary text-white px-3 py-1.5 rounded-lg inline-flex items-center gap-1"><Video className="w-3 h-3" aria-hidden />Join Zoom</a>}
             {p?.phone && <a href={`tel:${p.phone.replace(/[^\d+]/g, "")}`} className={btnSmall}><Phone className="w-3 h-3" aria-hidden />Call</a>}
-            <button onClick={() => setEditing(e => !e)} className={btnSmall}><LinkIcon className="w-3 h-3" aria-hidden />{b.meeting_link ? "Link" : "Add link"}</button>
+            <button onClick={() => setEditing(e => !e)} className={btnSmall}><LinkIcon className="w-3 h-3" aria-hidden />{b.meeting_link ? "Edit Zoom link" : "Add Zoom link"}</button>
             {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("completed")} className={btnSmall}><Check className="w-3 h-3" aria-hidden />Done</button>}
             {!compact && isPast(b.starts_at) && <button onClick={() => setStatus("no_show")} className={btnSmall}>Missed</button>}
             {!compact && <button onClick={() => setStatus("cancelled", `Cancel this ${kindLabel(b.kind).toLowerCase()} with ${p?.full_name ?? "the patient"}? Please also let them know.`)} className={btnSmall}><X className="w-3 h-3" aria-hidden />Cancel</button>}
@@ -107,10 +107,16 @@ function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; 
         )}
       </div>
       {editing && (
-        <form className="flex flex-wrap gap-2 mt-2 sm:ml-[13rem]" onSubmit={e => { e.preventDefault(); update({ meeting_link: link.trim() || null }); }}>
+        <form className="flex flex-wrap gap-2 mt-2 sm:ml-[13rem]" onSubmit={e => {
+          e.preventDefault();
+          const v = link.trim();
+          if (v && !/^https:\/\/\S+$/i.test(v)) { setError(new Error("Paste the full Zoom link, starting with https://")); return; }
+          update({ meeting_link: v || null });
+        }}>
           <input value={link} onChange={e => setLink(e.target.value)} type="url" placeholder="https://zoom.us/j/…" className={`${inputCls} max-w-sm`} aria-label="Zoom link" />
           <button className={btnPrimary}>Save link</button>
-          <span className="text-xs text-muted-foreground self-center">The patient sees this link on their page.</span>
+          {b.meeting_link && <button type="button" onClick={() => { setLink(""); update({ meeting_link: null }); }} className={btnOutline}>Remove</button>}
+          <span className="text-xs text-muted-foreground self-center">Only this patient sees it, with a Join button on their page.</span>
         </form>
       )}
       <ErrorNote error={error} />
