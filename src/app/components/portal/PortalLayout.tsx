@@ -42,7 +42,7 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
 
   const sidebar = (
     <div className="flex flex-col h-full relative z-10">
-      <div className="px-5 py-5 border-b border-sidebar-border flex items-center gap-2.5">
+      <div className="px-4 py-4 border-b border-sidebar-border flex items-center gap-2.5">
         <div className="w-10 h-10 rounded-full bg-white/10 ring-1 ring-white/20 flex items-center justify-center shrink-0"><Leaf className="w-4 h-4 text-white" aria-hidden /></div>
         <div className="flex-1 min-w-0">
           <div className="text-sm text-sidebar-foreground/75 leading-none">{portalName}</div>
@@ -50,7 +50,7 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
         </div>
         <button className={`${bp("md:hidden", "lg:hidden")} p-2 rounded-lg text-white/80 hover:bg-white/10`} onClick={() => setOpen(false)} aria-label={t("Close")}><X className="w-5 h-5" /></button>
       </div>
-      <div className="mx-3 my-3 px-3 py-2.5 rounded-xl bg-white/5 flex items-center gap-2.5">
+      <div className="mx-3 my-3 px-3 py-2.5 rounded-xl bg-white/[0.07] ring-1 ring-white/10 flex items-center gap-2.5">
         <div className="w-10 h-10 rounded-full bg-accent flex items-center justify-center shrink-0 text-sm text-white shadow-sm">{initials}</div>
         <div className="min-w-0">
           <div className="text-base text-sidebar-foreground truncate">{name}</div>
@@ -60,7 +60,7 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
       <nav className="flex-1 overflow-y-auto py-2 px-3" aria-label="Portal">
         {nav.map(item => (
           <a key={item.route} href={`#/${item.route}`} onClick={() => setOpen(false)} aria-current={active(item.route) ? "page" : undefined}
-            className="nav-item w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-base mb-1 text-sidebar-foreground/85 hover:bg-white/5 hover:text-sidebar-foreground">
+            className="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-base mb-1 leading-snug text-sidebar-foreground/85 hover:bg-white/5 hover:text-sidebar-foreground">
             <item.icon className="w-5 h-5 shrink-0" aria-hidden />
             <span className="flex-1">{t(item.label)}</span>
             {item.locked && <span className="text-xs text-sidebar-foreground/55">{t("locked")}</span>}
@@ -79,7 +79,7 @@ export function PortalLayout({ route, children }: { route: string; children: Rea
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
-      <aside className={`hidden ${bp("md:flex", "lg:flex")} w-72 shrink-0 flex-col hero-panel`}>{sidebar}</aside>
+      <aside className={`hidden ${bp("md:flex", "lg:flex")} w-64 shrink-0 flex-col hero-panel`}>{sidebar}</aside>
       {open && (
         <div className={`fixed inset-0 z-50 ${bp("md:hidden", "lg:hidden")}`}>
           <div className="absolute inset-0 bg-black/50" onClick={() => setOpen(false)} />

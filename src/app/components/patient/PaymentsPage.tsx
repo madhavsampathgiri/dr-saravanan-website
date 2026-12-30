@@ -84,7 +84,7 @@ export function PaymentsPage() {
                   {unpaid.map(b => (
                     <li key={b.id} className="flex flex-wrap items-center gap-3 border border-border rounded-xl px-3 py-2.5">
                       <Calendar className="w-4 h-4 text-primary shrink-0" aria-hidden />
-                      <div className="flex-1 min-w-0">
+                      <div className="flex-1 min-w-[min(11rem,100%)]">
                         <div className="text-base">{t("Consultation, {time}", { time: when(b.starts_at, false) })}</div>
                         <div className="text-sm text-muted-foreground">{money(fee.total, cur)} · {b.status === "completed" ? t("completed") : t("upcoming")}</div>
                       </div>
@@ -134,7 +134,7 @@ export function PaymentsPage() {
       </div>
 
       <h2 id="plans" className="text-base mb-3 scroll-mt-6" style={{ fontWeight: 600 }}>{t("Ways to pay")}</h2>
-      <div className="grid md:grid-cols-3 gap-4 mb-8">
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
         <PlanCard name={t("Per consultation")} price={money(fee.total, cur)} per={t("consultation")} current={!subActive}
           points={[t("{a} consultation + {b} platform fee", { a: money(fee.consultation, cur), b: money(fee.platform, cur) }), t("Pay only when you book"), t("No commitment")]} />
         {payments.plans.map(p => {
@@ -193,9 +193,9 @@ function PlanCard({ name, price, per, points, action, current, highlight, badge 
 }) {
   return (
     <div className={`surface rounded-2xl p-5 flex flex-col ${highlight ? "ring-2 ring-accent/50" : ""}`}>
-      <div className="flex items-center justify-between gap-2 mb-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="text-base" style={{ fontWeight: 600 }}>{name}</div>
-        {badge && <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent/15 text-accent inline-flex items-center gap-1"><Sparkles className="w-3 h-3" aria-hidden />{badge}</span>}
+        {badge && <span className="text-[11px] px-2 py-0.5 rounded-full bg-accent/15 text-accent whitespace-nowrap inline-flex items-center gap-1"><Sparkles className="w-3 h-3" aria-hidden />{badge}</span>}
       </div>
       <div className="mb-3"><span className="text-2xl text-foreground" style={display}>{price}</span><span className="text-sm text-muted-foreground"> / {per}</span></div>
       <ul className="text-base text-muted-foreground space-y-1.5 mb-5 flex-1">
@@ -307,7 +307,7 @@ function Checkout({ charge, email, onClose, onPaid }: { charge: Charge; email: s
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-primary" aria-hidden />
             <h2 id="co-title" className="text-lg" style={{ fontWeight: 600 }}>{t("Checkout")}</h2>
-            {payments.testMode && <span className="text-[10px] uppercase tracking-wide bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">{t("Test mode")}</span>}
+            {payments.testMode && <span className="text-[10px] uppercase tracking-wide bg-amber-100 text-amber-900 whitespace-nowrap px-2 py-0.5 rounded-full">{t("Test mode")}</span>}
           </div>
           <button onClick={close} disabled={busy} className="p-1.5 rounded-md hover:bg-muted" aria-label={t("Close")}><X className="w-5 h-5" /></button>
         </div>
@@ -385,7 +385,7 @@ function Checkout({ charge, email, onClose, onPaid }: { charge: Charge; email: s
                 <Field label={t("Card number")} id="co-num">
                   <div className="relative">
                     <input id="co-num" value={card.number} onChange={e => setCard({ ...card, number: fmtCard(e.target.value) })} inputMode="numeric" autoComplete="off"
-                      className={`${inputCls} pr-14 font-mono tracking-wider ${realCard ? "border-destructive focus:ring-destructive/40" : ""}`} placeholder={payments.testCards.success} aria-invalid={realCard} aria-describedby="co-num-hint" />
+                      className={`${inputCls} pr-14 font-mono sm:tracking-wider ${realCard ? "border-destructive focus:ring-destructive/40" : ""}`} placeholder={payments.testCards.success} aria-invalid={realCard} aria-describedby="co-num-hint" />
                     <span className="absolute right-3 inset-y-0 flex items-center text-[11px] text-muted-foreground">{card.number.startsWith("4") ? "VISA" : <CreditCard className="w-4 h-4" aria-hidden />}</span>
                   </div>
                   <p id="co-num-hint" className={`text-xs mt-1 ${realCard ? "text-destructive" : "text-muted-foreground"}`}>

@@ -243,7 +243,7 @@ export function ReportsPage() {
             <div key={r.id} className="p-4 flex flex-wrap items-center gap-3 text-base">
               <FileText className="w-4 h-4 text-primary" aria-hidden />
               <div className="flex-1 min-w-0"><div className="truncate">{r.file_name}</div><div className="text-sm text-muted-foreground">{t("Uploaded {date}", { date: istDay(r.uploaded_at) })}</div></div>
-              {r.reviewed_at && <span className="text-xs bg-secondary text-primary px-2.5 py-1 rounded-full inline-flex items-center gap-1"><CheckCircle className="w-3 h-3" aria-hidden />{t("Reviewed")}</span>}
+              {r.reviewed_at && <span className="text-xs bg-secondary text-primary px-2.5 py-1 rounded-full whitespace-nowrap inline-flex items-center gap-1"><CheckCircle className="w-3 h-3" aria-hidden />{t("Reviewed")}</span>}
               <button onClick={() => openReport(r.storage_path)} className={btnSmall}><Eye className="w-3 h-3" aria-hidden />{t("View")}</button>
               {!r.reviewed_at && <button onClick={() => remove(r)} className={btnSmall}><Trash2 className="w-3 h-3" aria-hidden />{t("Delete")}</button>}
             </div>

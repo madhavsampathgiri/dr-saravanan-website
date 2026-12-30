@@ -36,14 +36,14 @@ export function DoctorDashboard() {
       <PageTitle eyebrow={istLongDay(new Date())} title={t("Hello, {name}", { name: profile?.full_name || t("Doctor") })} sub={t("What's coming up in your practice.")} />
       {loading && !data ? <Spinner /> : error ? <ErrorNote error={error} /> : data && (
         <>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 mb-6">
             {[
               { label: "Today's appointments", value: data.bookings.filter(b => istDate(b.starts_at) === today).length, href: "#/doctor/appointments" },
               { label: "Patients to confirm", value: data.newPts, href: "#/doctor/patients", act: true },
               { label: "Reports to review", value: data.unreviewed, href: "#/doctor/patients?filter=confirmed", act: true },
               { label: "Open times, next 7 days", value: data.openSlots, href: "#/doctor/availability" },
             ].map(s => (
-              <a key={s.label} href={s.href} className={`surface lift rounded-2xl p-5 ${s.act && s.value > 0 ? "ring-2 ring-accent/60" : ""}`}>
+              <a key={s.label} href={s.href} className={`surface lift rounded-2xl p-4 sm:p-5 min-w-0 break-words ${s.act && s.value > 0 ? "ring-2 ring-accent/60" : ""}`}>
                 <div className="text-3xl text-foreground" style={display}>{s.value}</div>
                 <div className="text-sm text-muted-foreground">{t(s.label)}</div>
                 {s.act && s.value > 0 && <div className="text-sm text-accent mt-1">{t("Open →")}</div>}
@@ -122,9 +122,9 @@ function BookingItem({ b, compact, onChange }: { b: Booking; compact?: boolean; 
           <div className="text-foreground">{istDay(b.starts_at)}, {istTime(b.starts_at)}</div>
           <div className="text-sm text-muted-foreground">{kindLabel(b.kind)} · {t("{n} min", { n: b.minutes })}</div>
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-[min(9rem,100%)]">
           <a href={`#/doctor/patients/${b.patient_id}`} className="text-foreground hover:underline">{p?.full_name || p?.email || t("Patient")}</a>
-          <div className="text-sm text-muted-foreground truncate">{[p?.country, p?.phone].filter(Boolean).join(" · ")}</div>
+          <div className="text-sm text-muted-foreground break-words">{[p?.country, p?.phone].filter(Boolean).join(" · ")}</div>
         </div>
         <StatusPill status={b.status} />
         <PaymentPill b={b} />
@@ -174,7 +174,7 @@ export function DoctorAppointments() {
   return (
     <Page wide>
       <PageTitle eyebrow={t("Schedule")} title={t("Appointments")} sub={t("Times in India time (IST).")} />
-      <div className="flex gap-2 mb-3">
+      <div className="flex flex-wrap gap-2 mb-3">
         {(["upcoming", "past"] as const).map(k => (
           <button key={k} onClick={() => setTab(k)} className={`px-4 py-2.5 rounded-xl text-base ${tab === k ? "bg-primary text-white" : "bg-muted text-muted-foreground"}`}>{k === "upcoming" ? t("Upcoming") : t("Past and cancelled")}</button>
         ))}
@@ -223,13 +223,13 @@ export function DoctorPatients() {
       <div className="surface rounded-2xl overflow-x-auto">
         {loading && !data ? <div className="px-4"><Spinner /></div> : error ? <div className="p-4"><ErrorNote error={error} /></div> : !shown.length ? <div className="p-4"><Empty>{t("No patients here.")}</Empty></div> : (
           <table className="w-full text-base">
-            <thead className="text-sm text-muted-foreground border-b border-border">
+            <thead className="text-sm text-muted-foreground border-b border-border bg-muted/40">
               <tr>{["Name", "Contact", "Country", "Joined", "Next appointment", "Status"].map(h => <th key={h} className="text-left p-3" style={{ fontWeight: 500 }}>{t(h)}</th>)}</tr>
             </thead>
             <tbody className="divide-y divide-border">
               {shown.map(p => (
                 <tr key={p.id} className="hover:bg-muted/40 cursor-pointer" onClick={() => { window.location.hash = `/doctor/patients/${p.id}`; }}>
-                  <td className="p-3"><a href={`#/doctor/patients/${p.id}`} className="text-foreground hover:underline">{p.full_name || t("(no name)")}</a>{p.unreviewed > 0 && <span className="ml-2 text-xs bg-accent text-white rounded-full px-2 py-0.5">{t(p.unreviewed > 1 ? "{n} new reports" : "{n} new report", { n: p.unreviewed })}</span>}</td>
+                  <td className="p-3 min-w-[10rem]"><a href={`#/doctor/patients/${p.id}`} className="text-foreground hover:underline">{p.full_name || t("(no name)")}</a>{p.unreviewed > 0 && <span className="mt-1 flex w-fit text-xs bg-accent text-white rounded-full px-2.5 py-0.5 whitespace-nowrap">{t(p.unreviewed > 1 ? "{n} new reports" : "{n} new report", { n: p.unreviewed })}</span>}</td>
                   <td className="p-3 text-sm text-muted-foreground">{p.email}<br />{p.phone}</td>
                   <td className="p-3">{p.country ? t(p.country) : ""}</td>
                   <td className="p-3 whitespace-nowrap">{istDay(p.created_at)}</td>
@@ -285,12 +285,12 @@ export function DoctorPatientRecord({ id }: { id: string }) {
       </PageTitle>
       <ErrorNote error={actionError} />
 
-      <div className="grid lg:grid-cols-[1fr_1.4fr] gap-4 mt-2">
+      <div className="grid lg:grid-cols-[1fr_1.4fr] gap-4 mt-2 [&>*]:min-w-0">
         <div className="space-y-4">
           <Card>
             <h2 className="text-base mb-3" style={{ fontWeight: 600 }}>{t("Contact")}</h2>
             <dl className="text-base space-y-1.5">
-              <div className="flex gap-2"><dt className="text-muted-foreground w-24">{t("Email")}</dt><dd>{mail ? <a className="text-primary hover:underline inline-flex items-center gap-1" href={mail}><Mail className="w-3 h-3" aria-hidden />{p.email}</a> : "—"}</dd></div>
+              <div className="flex gap-2"><dt className="text-muted-foreground w-24">{t("Email")}</dt><dd className="min-w-0 break-all">{mail ? <a className="text-primary hover:underline inline-flex items-center gap-1" href={mail}><Mail className="w-3 h-3" aria-hidden />{p.email}</a> : "—"}</dd></div>
               <div className="flex gap-2"><dt className="text-muted-foreground w-24">{t("Phone")}</dt><dd>{p.phone ? <a className="text-primary hover:underline" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>{p.phone}</a> : "—"}</dd></div>
               <div className="flex gap-2"><dt className="text-muted-foreground w-24">{t("Country")}</dt><dd>{p.country ? t(p.country) : "—"}</dd></div>
             </dl>
@@ -308,7 +308,7 @@ export function DoctorPatientRecord({ id }: { id: string }) {
                     <FileText className="w-4 h-4 text-primary" aria-hidden />
                     <div className="flex-1 min-w-0"><div className="truncate">{r.file_name}</div><div className="text-sm text-muted-foreground">{istDay(r.uploaded_at)}</div></div>
                     <button onClick={() => openReport(r.storage_path)} className={btnSmall}><Eye className="w-3 h-3" aria-hidden />{t("View")}</button>
-                    {r.reviewed_at ? <span className="text-xs bg-secondary text-primary px-2.5 py-1 rounded-full">{t("Reviewed")}</span>
+                    {r.reviewed_at ? <span className="text-xs bg-secondary text-primary px-2.5 py-1 rounded-full whitespace-nowrap">{t("Reviewed")}</span>
                       : <button onClick={() => markReviewed(r)} className={btnSmall}><Check className="w-3 h-3" aria-hidden />{t("Mark reviewed")}</button>}
                   </div>
                 ))}

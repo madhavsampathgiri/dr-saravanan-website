@@ -43,7 +43,7 @@ function BookingRow({ b, onCancel }: { b: Booking; onCancel?: () => void }) {
   return (
     <div className="surface rounded-2xl p-4 flex flex-wrap items-center gap-3 text-base">
       {b.kind === "discovery" ? <PhoneCall className="w-5 h-5 text-primary" aria-hidden /> : <Calendar className="w-5 h-5 text-primary" aria-hidden />}
-      <div className="flex-1 min-w-0">
+      <div className="flex-1 min-w-[min(12rem,100%)] break-words">
         <div className="text-base text-foreground">{when(b.starts_at)}</div>
         <div className="text-sm text-muted-foreground">{kindLabel(b.kind)} · {t("{n} minutes", { n: b.minutes })}</div>
       </div>
@@ -102,7 +102,7 @@ export function PatientDashboard() {
       {todo && (
         <div className="surface rounded-2xl p-5 sm:p-6 mb-4 ring-2 ring-accent/40 flex flex-wrap items-center gap-4">
           <div className="w-12 h-12 rounded-full bg-accent/15 text-accent flex items-center justify-center shrink-0"><ArrowRight className="w-6 h-6" aria-hidden /></div>
-          <div className="flex-1 min-w-[14rem]">
+          <div className="flex-1 min-w-[min(14rem,100%)]">
             <div className="text-sm text-accent mb-0.5" style={{ fontWeight: 600 }}>{t("What to do next")}</div>
             <div className="text-xl text-foreground mb-1" style={display}>{todo.title}</div>
             <p className="text-base text-muted-foreground">{todo.text}</p>
@@ -156,7 +156,7 @@ export function PatientDashboard() {
       )}
 
       <h2 className="text-base mt-6 mb-3" style={{ fontWeight: 600 }}>{t("Go to")}</h2>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
         {tiles.map(x => (
           <a key={x.href} href={x.href} className="surface lift rounded-2xl p-4 flex items-center gap-3">
             <span className="w-11 h-11 rounded-full bg-secondary text-primary flex items-center justify-center shrink-0"><x.icon className="w-5 h-5" aria-hidden /></span>
