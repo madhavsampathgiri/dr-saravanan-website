@@ -92,8 +92,8 @@ html[lang="ta"] h1 { font-size: clamp(1.55rem, 3.6vw, 2.3rem) !important; }
 
 /* Tamil words are long: let them wrap inside their box instead of spilling over
    neighbours, and let grid and flex boxes shrink to fit. English is unchanged. */
-html[lang="ta"] body { overflow-wrap: anywhere; }
-html[lang="ta"] .grid > *, html[lang="ta"] .flex > .flex-1 { min-width: 0; }
+html[lang="ta"] body { overflow-wrap: break-word; }
+html[lang="ta"] .grid > *, html[lang="ta"] .flex > .flex-1:not([class*="min-w-["]) { min-width: 0; }
 html[lang="ta"] .truncate { white-space: normal; text-overflow: clip; }
 html[lang="ta"] dl > div.flex { flex-wrap: wrap; column-gap: .5rem; row-gap: 0; }
 html[lang="ta"] dt.w-24 { width: 7rem; flex-shrink: 0; }
